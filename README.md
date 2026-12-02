@@ -28,6 +28,8 @@ Weather comes only from Tom's own MCP servers, so the app adds no new data route
 - **marine-mcp** (`get_nearshore_forecast`, `get_marine_alerts`) for zone LMZ741: wind and waves by forecast period, plus Small Craft Advisories and other alerts.
 - **weather-mcp** (`get_hourly_forecast`) for Monroe Harbor: air temperature, sky and chance of rain.
 
+Both are open `/sse` endpoints (no token needed). Override with `MARINE_MCP_URL` / `WEATHER_MCP_URL` secrets if they move.
+
 Lake forecasts change too much to call days ahead, so:
 
 - **More than 24 hours out:** the sail says "check back the day before."
@@ -81,8 +83,6 @@ After that, approve the other sailors in the app's **Admin** tab and click **Mak
    supabase functions deploy refresh-weather --no-verify-jwt
    supabase functions deploy send-notifications --no-verify-jwt
    supabase secrets set CRON_SECRET=$(openssl rand -hex 24) \
-     MARINE_MCP_TOKEN='only-if-the-server-needs-one' \
-     WEATHER_MCP_TOKEN='only-if-the-server-needs-one' \
      RESEND_API_KEY=re_xxx \
      EMAIL_FROM='Sailing <sail@yourdomain.com>' \
      APP_URL='https://tomschenkjr.github.io/sailing-signup/'
