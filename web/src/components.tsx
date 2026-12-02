@@ -29,10 +29,11 @@ export function WeatherPanel({ startsAt, f }: { startsAt: string; f?: Forecast |
       <div className="row wrap gap-s"><WeatherBadge startsAt={startsAt} f={cur} />
         {cur.short_forecast && <span className="small">{cur.short_forecast}</span>}</div>
       <div className="weather">
-        <div><strong>{cur.wind_kt !== null ? `${cur.wind_kt} kt` : '—'}</strong><span>{cur.wind_text ?? 'Wind'}</span></div>
-        <div><strong>{cur.wave_ft !== null ? `${cur.wave_ft} ft` : '—'}</strong><span>{cur.waves_text ?? 'Waves'}</span></div>
+        <div><strong>{cur.temp_f !== null ? `${Math.round(cur.temp_f)}°F` : '—'}</strong><span>Air</span></div>
+        <div><strong>{cur.wind_text ?? '—'}</strong><span>Wind{cur.gust_kt ? `, gusts ${cur.gust_kt} kt` : ''}</span></div>
+        <div><strong>{cur.waves_text ?? '—'}</strong><span>Waves</span></div>
       </div>
-      <p className="muted small">Nearshore forecast for the Chicago lakefront · updated {fmtStamp(cur.fetched_at)}</p>
+      <p className="muted small">Nearshore marine forecast + hourly weather for Monroe Harbor · updated {fmtStamp(cur.fetched_at)}</p>
     </div>
   );
 }

@@ -23,18 +23,23 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 
 ## Weather
 
-Weather comes only from the **Chicago Marine Knowledge MCP server** (`get_sailing_conditions`), so the app adds no new data routes. That tool reports current conditions and the current NOAA nearshore forecast period, and lake forecasts change too much to call days ahead, so:
+Weather comes only from Tom's own MCP servers, so the app adds no new data routes:
+
+- **marine-mcp** (`get_nearshore_forecast`, `get_marine_alerts`) for zone LMZ741: wind and waves by forecast period, plus Small Craft Advisories and other alerts.
+- **weather-mcp** (`get_hourly_forecast`) for Monroe Harbor: air temperature, sky and chance of rain.
+
+Lake forecasts change too much to call days ahead, so:
 
 - **More than 24 hours out:** the sail says "check back the day before."
-- **Within 24 hours:** an hourly job (`refresh-weather`) calls the MCP server and labels the sail:
+- **Within 24 hours:** an hourly job (`refresh-weather`) matches the forecast periods to the sail's time and labels it:
 
-| Condition (nearshore forecast) | Label |
+| Condition (nearshore forecast during the sail) | Label |
 |---|---|
 | Wind range averages under 8 kt | **likely motoring** |
 | Wind over 15 kt, or waves over 3 ft | **might be bumpy** |
 | Otherwise | **good sailing** |
 
-Active marine alerts are shown on the sail page. Thresholds are in `supabase/functions/refresh-weather/verdict.ts`.
+Thresholds and the forecast-text parser are in `supabase/functions/refresh-weather/verdict.ts`.
 
 ## Setup
 
@@ -76,8 +81,8 @@ After that, approve the other sailors in the app's **Admin** tab and click **Mak
    supabase functions deploy refresh-weather --no-verify-jwt
    supabase functions deploy send-notifications --no-verify-jwt
    supabase secrets set CRON_SECRET=$(openssl rand -hex 24) \
-     MARINE_KNOWLEDGE_MCP_URL='https://YOUR-MARINE-KNOWLEDGE-MCP/mcp' \
-     MARINE_KNOWLEDGE_MCP_TOKEN='only-if-the-server-needs-one' \
+     MARINE_MCP_TOKEN='only-if-the-server-needs-one' \
+     WEATHER_MCP_TOKEN='only-if-the-server-needs-one' \
      RESEND_API_KEY=re_xxx \
      EMAIL_FROM='Sailing <sail@yourdomain.com>' \
      APP_URL='https://tomschenkjr.github.io/sailing-signup/'
@@ -129,5 +134,5 @@ Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `s
 
 ```sh
 cd tests/db && npm install && npm test     # seat math, waitlist, holds, 12-person cap, permissions, notifications
-node tests/weather/verdict.test.mjs        # weather labels
+node tests/weather/verdict.test.mjs        # forecast parsing + weather labels
 ```
