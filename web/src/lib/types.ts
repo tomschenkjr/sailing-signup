@@ -1,0 +1,75 @@
+export type Role = 'passenger' | 'sailor';
+
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  role: Role;
+  status: 'pending' | 'approved' | 'rejected';
+  notify_email: boolean;
+  created_at: string;
+}
+
+export interface Sail {
+  id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  event_tag: string | null;
+  details: string | null;
+  bring_note: string | null;
+  held_seats: number;
+  status: 'scheduled' | 'cancelled';
+  sailor_count: number;
+  confirmed_count: number;
+  waitlist_count: number;
+  passenger_capacity: number;
+}
+
+export interface Signup {
+  id: string;
+  sail_id: string;
+  user_id: string;
+  status: 'confirmed' | 'waitlist';
+  position: number;
+  added_by: string | null;
+  created_at: string;
+}
+
+export interface Member {
+  id: string;
+  full_name: string;
+  role: Role;
+  email: string | null;
+}
+
+export interface BringItem {
+  id: string;
+  sail_id: string;
+  label: string;
+  claimed_by: string | null;
+  created_by: string | null;
+}
+
+export interface Announcement {
+  id: string;
+  sail_id: string | null;
+  author_id: string | null;
+  body: string;
+  created_at: string;
+}
+
+export interface Forecast {
+  sail_id: string;
+  fetched_at: string;
+  temp_f: number | null;
+  wind_kt: number | null;
+  gust_kt: number | null;
+  wave_ft: number | null;
+  short_forecast: string | null;
+  verdict: string | null;
+  flags: string[];
+}
+
+export const EVENT_TAGS = ['Boatmakase', 'Fireworks', 'Air & Water Show', 'Sunset', 'Race'];
