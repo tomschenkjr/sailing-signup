@@ -5,7 +5,7 @@ const db = new PGlite();
 const q = (s, p) => db.query(s, p);
 
 await db.exec(`
-create role anon; create role authenticated; create role service_role;
+create role anon; create role authenticated; create role service_role bypassrls;  -- as on Supabase
 create schema auth;
 grant usage on schema auth to authenticated, anon, service_role;
 grant usage on schema public to authenticated, anon, service_role;
@@ -18,7 +18,6 @@ const dir = new URL('../../supabase/migrations/', import.meta.url);
 for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
   await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'));
 }
-await db.exec(`grant select on all tables in schema public to authenticated;`);
 
 const ids = {};
 const mk = async (name) => {
@@ -123,8 +122,13 @@ assertEq((await q(`select count(*)::int c from member_directory where email is n
 await expectErr(`insert into sails (starts_at, ends_at) values (now(), now() + interval '1h')`, [], 'direct insert blocked');
 await expectErr(`select _rebalance($1)`, [sail], 'internal function not callable');
 await db.exec(`reset role`);
-// service-role path (MCP server): acts as s1 via x-acting-user header
+// service-role path (MCP server, edge functions): acts as s1 via x-acting-user header
 await as(null);
+await db.exec(`set role service_role`);
+assertEq((await q(`select count(*)::int c from sails`)).rows[0].c >= 1, true, 'service role can read sails');
+await q(`insert into forecasts (sail_id, verdict) values ($1, 'good sailing') on conflict (sail_id) do update set verdict = excluded.verdict`, [sail]);
+assertEq((await q(`select count(*)::int c from notifications where sent_at is null`)).rows[0].c > 0, true, 'service role can read the email outbox');
+await db.exec(`reset role`);
 await q(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
 await q(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'x-acting-user': ids.s1 })]);
 const sid = (await q(`select create_sail('MCP sail', now() + interval '3 days', now() + interval '3 days 2 hours') as id`)).rows[0].id;

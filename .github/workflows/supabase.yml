@@ -63,5 +63,5 @@ jobs:
 
       - name: Smoke test weather job
         run: |
-          curl -sS -X POST "$SUPABASE_PROJECT_URL/functions/v1/refresh-weather" \
+          curl -sS --fail-with-body -X POST "$SUPABASE_PROJECT_URL/functions/v1/refresh-weather" \
             -H "x-cron-secret: $CRON_SECRET" -w "\nHTTP %{http_code}\n"
