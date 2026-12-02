@@ -1,0 +1,67 @@
+name: Deploy Supabase
+
+# Applies database migrations, sets function secrets, and deploys the edge functions.
+# Runs when anything under supabase/ changes on main, or by hand from the Actions tab.
+#
+# Repo settings → Secrets and variables → Actions
+#   Secrets:   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_URL, CRON_SECRET, RESEND_API_KEY
+#              (SUPABASE_DB_URL = the "Session pooler" connection string from the project's
+#               Connect button, with your database password filled in. GitHub runners have no
+#               IPv6, so the direct connection string won't work.)
+#   Variables: SUPABASE_PROJECT_REF, EMAIL_FROM
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/supabase.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+      APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check settings
+        run: |
+          missing=0
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL PROJECT_REF CRON_SECRET; do
+            if [ -z "${!v}" ]; then echo "::error::Missing $v (see the top of this workflow file)"; missing=1; fi
+          done
+          [ -z "$RESEND_API_KEY" ] && echo "::warning::RESEND_API_KEY not set yet; emails will queue but not send"
+          exit $missing
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Apply database migrations
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Set function secrets
+        run: |
+          args=("CRON_SECRET=$CRON_SECRET" "APP_URL=$APP_URL")
+          [ -n "$RESEND_API_KEY" ] && args+=("RESEND_API_KEY=$RESEND_API_KEY")
+          [ -n "$EMAIL_FROM" ] && args+=("EMAIL_FROM=$EMAIL_FROM")
+          supabase secrets set --remote="$PROJECT_REF" --yes "${args[@]}"
+
+      - name: Deploy edge functions
+        run: supabase functions deploy --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
+
+      - name: Smoke test weather job
+        run: |
+          curl -sS -X POST "$SUPABASE_PROJECT_URL/functions/v1/refresh-weather" \
+            -H "x-cron-secret: $CRON_SECRET" -w "\nHTTP %{http_code}\n"

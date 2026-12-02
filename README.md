@@ -43,57 +43,51 @@ Lake forecasts change too much to call days ahead, so:
 
 Thresholds and the forecast-text parser are in `supabase/functions/refresh-weather/verdict.ts`.
 
-## Setup
+## Setup (all from a browser)
 
-### 1. Supabase project
+GitHub Actions does the deploying, so no CLI is needed.
 
-1. Create a free project at supabase.com.
-2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then from the repo root:
-   ```sh
-   supabase init        # adds supabase/config.toml; keeps the existing migrations
-   supabase link --project-ref YOUR-PROJECT-REF
-   supabase db push                      # creates tables, rules and seat logic
-   ```
-3. **Auth → URL Configuration**
-   - Site URL: `https://tomschenkjr.github.io/sailing-signup/`
-   - Redirect URLs: add the same URL and `http://localhost:5173/`
-4. **Auth → Email Templates → Magic Link**: add the one-time code so people can sign in on a different device than the one that got the email:
+### 1. Supabase dashboard
+
+1. **Auth → URL Configuration**: Site URL `https://tomschenkjr.github.io/sailing-signup/`; add the same URL and `http://localhost:5173/` to Redirect URLs.
+2. **Auth → Email Templates → Magic Link**: include the one-time code so people can sign in on a different device:
    ```html
    <p>Your sign-in code is <strong>{{ .Token }}</strong></p>
    <p><a href="{{ .ConfirmationURL }}">Or tap here to sign in</a></p>
    ```
-5. **Auth → Providers → Google**: enable and paste a Google OAuth client ID/secret ([guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
-6. Recommended: **Auth → SMTP Settings** → use Resend's SMTP so sign-in emails aren't rate-limited by Supabase's built-in sender.
+3. **Auth → Providers → Google**: enable it with a Google OAuth client ([guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
+4. Recommended: **Auth → SMTP Settings** → Resend's SMTP, so sign-in emails aren't rate-limited.
 
-### 2. Make yourself the first sailor
+### 2. GitHub repo settings → Secrets and variables → Actions
 
-Sign in to the app once (you'll land on "Waiting for approval"), then in the Supabase SQL editor:
+| Name | Kind | Where to get it |
+|---|---|---|
+| `SUPABASE_PROJECT_REF` | Variable | The id in your project URL (`supabase.com/dashboard/project/<ref>`) |
+| `VITE_SUPABASE_ANON_KEY` | Variable | Project Settings → API keys → publishable/anon key (public by design) |
+| `EMAIL_FROM` | Variable | e.g. `Sailing <sail@yourdomain.com>` (a Resend-verified domain) |
+| `SUPABASE_ACCESS_TOKEN` | Secret | supabase.com → Account → Access Tokens |
+| `SUPABASE_DB_URL` | Secret | Project → **Connect** → *Session pooler* string, with your DB password filled in |
+| `CRON_SECRET` | Secret | Any long random string (password generator) |
+| `RESEND_API_KEY` | Secret | resend.com → API Keys (can be added later) |
+
+Then **Settings → Pages → Source: GitHub Actions**.
+
+### 3. Run the workflows
+
+- **Actions → Deploy Supabase → Run workflow.** Applies the database setup, stores the schedule settings in Vault, sets function secrets, deploys the weather and email jobs, schedules them (weather hourly, email every 5 minutes) and runs a weather smoke test.
+- **Actions → Test and deploy → Run workflow.** Runs the tests and publishes the site.
+
+Both re-run on their own when you push changes.
+
+### 4. Make yourself the first sailor
+
+Open the site and sign in once (you'll see "Waiting for approval"). Then in Supabase **SQL Editor**:
 
 ```sql
 update profiles set role = 'sailor', status = 'approved' where email = 'you@example.com';
 ```
 
-After that, approve the other sailors in the app's **Admin** tab and click **Make sailor**.
-
-### 3. Email + weather jobs
-
-1. Create a [Resend](https://resend.com) account and verify a sending domain (the sandbox sender only delivers to your own address).
-2. Deploy the functions and set secrets:
-   ```sh
-   supabase functions deploy refresh-weather --no-verify-jwt
-   supabase functions deploy send-notifications --no-verify-jwt
-   supabase secrets set CRON_SECRET=$(openssl rand -hex 24) \
-     RESEND_API_KEY=re_xxx \
-     EMAIL_FROM='Sailing <sail@yourdomain.com>' \
-     APP_URL='https://tomschenkjr.github.io/sailing-signup/'
-   ```
-3. Enable the `pg_cron` and `pg_net` extensions, then run a filled-in copy of `supabase/schedule.sql.example` in the SQL editor (weather hourly, email every 5 minutes).
-
-### 4. GitHub Pages
-
-1. Repo **Settings → Pages → Source: GitHub Actions**. (The anon key in the built site is meant to be public — the database rules protect the data.)
-2. Repo **Settings → Secrets and variables → Actions → Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase → Project Settings → API).
-3. Push to `main`. The workflow runs the tests, builds, and publishes.
+Approve the other sailors in the app's **Admin** tab and tap **Make sailor**.
 
 ### Local development
 
