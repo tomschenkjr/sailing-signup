@@ -21,17 +21,20 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 - Sailors can remove themselves or another sailor from a sail; the freed seat goes to the waitlist.
 - New accounts wait for a sailor to approve them. Any approved member can be made a sailor.
 
-## Weather verdicts
+## Weather
 
-A scheduled job (`refresh-weather`) pulls NOAA's api.weather.gov gridpoint forecast for Monroe Harbor (the same feeds the marine-forecast MCP wraps) for sails in the next 7 days:
+Weather comes only from the **Chicago Marine Knowledge MCP server** (`get_sailing_conditions`), so the app adds no new data routes. That tool reports current conditions and the current NOAA nearshore forecast period, and lake forecasts change too much to call days ahead, so:
 
-| Condition | Flag |
+- **More than 24 hours out:** the sail says "check back the day before."
+- **Within 24 hours:** an hourly job (`refresh-weather`) calls the MCP server and labels the sail:
+
+| Condition (nearshore forecast) | Label |
 |---|---|
-| Average wind under 8 kt | **likely motoring** |
-| Average wind over 15 kt, or waves over 3 ft | **might be bumpy** |
+| Wind range averages under 8 kt | **likely motoring** |
+| Wind over 15 kt, or waves over 3 ft | **might be bumpy** |
 | Otherwise | **good sailing** |
 
-Thresholds and the harbor location are at the top of `supabase/functions/refresh-weather/index.ts`.
+Active marine alerts are shown on the sail page. Thresholds are in `supabase/functions/refresh-weather/verdict.ts`.
 
 ## Setup
 
@@ -73,15 +76,17 @@ After that, approve the other sailors in the app's **Admin** tab and click **Mak
    supabase functions deploy refresh-weather --no-verify-jwt
    supabase functions deploy send-notifications --no-verify-jwt
    supabase secrets set CRON_SECRET=$(openssl rand -hex 24) \
+     MARINE_KNOWLEDGE_MCP_URL='https://YOUR-MARINE-KNOWLEDGE-MCP/mcp' \
+     MARINE_KNOWLEDGE_MCP_TOKEN='only-if-the-server-needs-one' \
      RESEND_API_KEY=re_xxx \
      EMAIL_FROM='Sailing <sail@yourdomain.com>' \
      APP_URL='https://tomschenkjr.github.io/sailing-signup/'
    ```
-3. Enable the `pg_cron` and `pg_net` extensions, then run a filled-in copy of `supabase/schedule.sql.example` in the SQL editor (weather every 3 hours, email every 5 minutes).
+3. Enable the `pg_cron` and `pg_net` extensions, then run a filled-in copy of `supabase/schedule.sql.example` in the SQL editor (weather hourly, email every 5 minutes).
 
 ### 4. GitHub Pages
 
-1. Repo **Settings → Pages → Source: GitHub Actions**. (Pages on a *private* repo needs GitHub Pro/Team; otherwise make the repo public. The anon key is meant to be public — the database rules protect the data.)
+1. Repo **Settings → Pages → Source: GitHub Actions**. (The anon key in the built site is meant to be public — the database rules protect the data.)
 2. Repo **Settings → Secrets and variables → Actions → Variables**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase → Project Settings → API).
 3. Push to `main`. The workflow runs the tests, builds, and publishes.
 
@@ -123,7 +128,6 @@ Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `s
 ## Tests
 
 ```sh
-cd tests/db && npm install && npm test
+cd tests/db && npm install && npm test     # seat math, waitlist, holds, 12-person cap, permissions, notifications
+node tests/weather/verdict.test.mjs        # weather labels
 ```
-
-Runs the migration in an in-memory Postgres and checks seat math, waitlist promotion, holds, the 12-person cap, permissions and notifications.

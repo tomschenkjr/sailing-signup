@@ -117,7 +117,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </section>
       )}
 
-      {!cancelled && <Section title="Weather"><WeatherPanel f={data.forecast} /></Section>}
+      {!cancelled && <Section title="Weather"><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>}
 
       <Section title="What to bring">
         {s.bring_note && <p className="pre note">{s.bring_note}</p>}

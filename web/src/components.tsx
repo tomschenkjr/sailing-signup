@@ -1,22 +1,38 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Forecast } from './lib/types';
+import { fmtStamp } from './lib/format';
 
-export function WeatherBadge({ f }: { f?: Forecast | null }) {
-  if (!f || f.wind_kt === null) return <span className="badge muted">Forecast within 7 days</span>;
-  const cls = f.flags.includes('might be bumpy') ? 'warn' : f.flags.includes('likely motoring') ? 'calm' : 'good';
-  return <span className={`badge ${cls}`}>{f.verdict}</span>;
+/** Conditions are only shown within a day of the sail; marine forecasts change too much before that. */
+const WINDOW_MS = 24 * 3600_000;
+const inWindow = (startsAt: string) => new Date(startsAt).getTime() - Date.now() <= WINDOW_MS;
+const usable = (startsAt: string, f?: Forecast | null) =>
+  inWindow(startsAt) && f && Date.now() - new Date(f.fetched_at).getTime() < 6 * 3600_000 ? f : null;
+
+export function WeatherBadge({ startsAt, f }: { startsAt: string; f?: Forecast | null }) {
+  if (!inWindow(startsAt)) return <span className="badge muted">Weather: check day before</span>;
+  const cur = usable(startsAt, f);
+  if (!cur) return <span className="badge muted">Weather coming soon</span>;
+  const cls = cur.flags.includes('might be bumpy') ? 'warn' : cur.flags.includes('likely motoring') ? 'calm' : 'good';
+  return <span className={`badge ${cls}`}>{cur.verdict}</span>;
 }
 
-export function WeatherPanel({ f }: { f?: Forecast | null }) {
-  if (!f || f.wind_kt === null) {
-    return <p className="muted small">The forecast appears here about a week before the sail.</p>;
+export function WeatherPanel({ startsAt, f }: { startsAt: string; f?: Forecast | null }) {
+  if (!inWindow(startsAt)) {
+    return <p className="muted small">Lake conditions change too much to call early. Check back within a day of the sail
+      for wind, waves and whether it looks like good sailing or motoring.</p>;
   }
+  const cur = usable(startsAt, f);
+  if (!cur) return <p className="muted small">Conditions will show up here shortly.</p>;
   return (
-    <div className="weather">
-      <div><strong>{f.temp_f !== null ? `${Math.round(f.temp_f)}°F` : '—'}</strong><span>Air</span></div>
-      <div><strong>{f.wind_kt} kt</strong><span>Wind{f.gust_kt ? `, gusts ${Math.round(f.gust_kt)}` : ''}</span></div>
-      <div><strong>{f.wave_ft !== null ? `${f.wave_ft} ft` : '—'}</strong><span>Waves</span></div>
-      <div className="weather-verdict"><WeatherBadge f={f} />{f.short_forecast && <span className="small muted"> {f.short_forecast}</span>}</div>
+    <div className="stack-s">
+      {cur.alerts && <div className="error"><span>⚠️ {cur.alerts}</span></div>}
+      <div className="row wrap gap-s"><WeatherBadge startsAt={startsAt} f={cur} />
+        {cur.short_forecast && <span className="small">{cur.short_forecast}</span>}</div>
+      <div className="weather">
+        <div><strong>{cur.wind_kt !== null ? `${cur.wind_kt} kt` : '—'}</strong><span>{cur.wind_text ?? 'Wind'}</span></div>
+        <div><strong>{cur.wave_ft !== null ? `${cur.wave_ft} ft` : '—'}</strong><span>{cur.waves_text ?? 'Waves'}</span></div>
+      </div>
+      <p className="muted small">Nearshore forecast for the Chicago lakefront · updated {fmtStamp(cur.fetched_at)}</p>
     </div>
   );
 }

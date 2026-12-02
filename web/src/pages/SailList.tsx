@@ -62,7 +62,7 @@ export default function SailList() {
               <div className="muted small">{fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}</div>
               <div className="row wrap gap-s small">
                 {!cancelled && <span>{open > 0 ? `${open} of ${s.passenger_capacity} seats open` : `Full · ${s.waitlist_count} waiting`}</span>}
-                {!cancelled && <WeatherBadge f={data.forecasts.get(s.id)} />}
+                {!cancelled && <WeatherBadge startsAt={s.starts_at} f={data.forecasts.get(s.id)} />}
               </div>
             </div>
             <div className="sail-status">

@@ -70,6 +70,10 @@ export interface Forecast {
   short_forecast: string | null;
   verdict: string | null;
   flags: string[];
+  wind_text: string | null;
+  waves_text: string | null;
+  alerts: string | null;
+  risk_level: string | null;
 }
 
 export const EVENT_TAGS = ['Boatmakase', 'Fireworks', 'Air & Water Show', 'Sunset', 'Race'];

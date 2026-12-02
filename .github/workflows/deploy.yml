@@ -26,6 +26,8 @@ jobs:
       - name: Database logic tests
         working-directory: tests/db
         run: npm ci && npm test
+      - name: Weather label tests
+        run: node tests/weather/verdict.test.mjs
       - name: MCP server compiles
         working-directory: mcp
         run: npm ci && npm run build

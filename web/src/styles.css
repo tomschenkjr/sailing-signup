@@ -105,10 +105,9 @@ button:disabled { opacity: .55; cursor: default; }
 .sail-status { display: flex; flex-direction: column; gap: .3rem; align-items: flex-end; }
 
 .my-status { border-left: 4px solid var(--navy); }
-.weather { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.weather { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .weather > div { display: flex; flex-direction: column; background: var(--sea); border-radius: 10px; padding: .5rem .6rem; }
 .weather > div span { font-size: .8rem; color: var(--muted); }
-.weather .weather-verdict { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .4rem; background: none; padding: 0; }
 
 .list { list-style: none; padding: 0; margin: .2rem 0 .6rem; }
 ol.list { list-style: decimal inside; }
