@@ -6,7 +6,7 @@ import type { Announcement, Member } from '../lib/types';
 import { ErrorNote, MessageItem, useLoader } from '../components';
 
 export default function News() {
-  const { profile, isSailor: isCaptain } = useSession();
+  const { profile, isCaptain } = useSession();
   const me = profile!.id;
   const [body, setBody] = useState('');
   const { data, error, setError, busy, act } = useLoader(async () => {

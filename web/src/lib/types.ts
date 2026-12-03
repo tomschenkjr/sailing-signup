@@ -1,4 +1,4 @@
-export type Role = 'passenger' | 'sailor';
+export type Role = 'passenger' | 'captain';
 
 export interface Profile {
   id: string;
@@ -7,7 +7,10 @@ export interface Profile {
   phone: string | null;
   role: Role;
   status: 'pending' | 'approved' | 'rejected';
-  notify_email: boolean;
+  notify_new_sails: boolean;
+  notify_my_seat: boolean;
+  notify_chat: boolean;
+  notify_announcements: boolean;
   created_at: string;
 }
 
@@ -21,7 +24,8 @@ export interface Sail {
   bring_note: string | null;
   held_seats: number;
   status: 'scheduled' | 'cancelled';
-  sailor_count: number;
+  guest_limit: number;
+  captain_count: number;
   confirmed_count: number;
   waitlist_count: number;
   passenger_capacity: number;
@@ -30,7 +34,10 @@ export interface Sail {
 export interface Signup {
   id: string;
   sail_id: string;
-  user_id: string;
+  user_id: string | null;        // null for a guest
+  host_user_id: string | null;   // the member who brought this guest
+  guest_name: string | null;
+  confirmed_at: string | null;
   status: 'confirmed' | 'waitlist';
   position: number;
   added_by: string | null;
@@ -68,6 +75,7 @@ export interface Forecast {
   wind_kt: number | null;
   gust_kt: number | null;
   wave_ft: number | null;
+  wave_min_ft: number | null;
   short_forecast: string | null;
   verdict: string | null;
   flags: string[];
@@ -80,6 +88,12 @@ export interface Forecast {
 export interface EventType {
   id: string;
   name: string;
+  description: string | null;
+}
+
+export interface GuestDetail {
+  signup_id: string;
+  notes: string | null;
 }
 
 export interface PreferenceOption {

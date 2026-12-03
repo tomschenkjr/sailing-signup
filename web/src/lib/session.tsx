@@ -7,12 +7,12 @@ interface Ctx {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
-  isSailor: boolean;
+  isCaptain: boolean;
   reloadProfile: () => Promise<void>;
 }
 
 const SessionContext = createContext<Ctx>({
-  session: null, profile: null, loading: true, isSailor: false, reloadProfile: async () => {},
+  session: null, profile: null, loading: true, isCaptain: false, reloadProfile: async () => {},
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -45,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     session, profile, loading,
-    isSailor: profile?.status === 'approved' && profile.role === 'sailor',
+    isCaptain: profile?.status === 'approved' && profile.role === 'captain',
     reloadProfile: () => loadProfile(session),
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

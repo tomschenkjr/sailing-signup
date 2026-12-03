@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSession } from '../lib/session';
 import { rpc, supabase } from '../lib/supabase';
 import { navigate } from '../lib/router';
 import { toLocalInput } from '../lib/format';
@@ -7,6 +8,7 @@ import { ChipInput } from '../components';
 
 export default function SailForm({ sailId }: { sailId?: string }) {
   const editing = Boolean(sailId);
+  const { profile } = useSession();
   const [title, setTitle] = useState('Sail');
   const [start, setStart] = useState('');
   const [hours, setHours] = useState(3);
@@ -21,12 +23,22 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   const [captains, setCaptains] = useState<Member[]>([]);
   const [aboard, setAboard] = useState<Set<string>>(new Set());
   const [notify, setNotify] = useState(true);
+  const [guestLimit, setGuestLimit] = useState(2);
+  const [alertCount, setAlertCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.from('event_types').select('id, name').order('name').then(({ data }) => setEvents((data ?? []) as EventType[]));
-    supabase.from('member_directory').select('*').eq('role', 'sailor').then(({ data }) => {
+    supabase.from('event_types').select('id, name, description').order('name').then(({ data }) => setEvents((data ?? []) as EventType[]));
+    if (!editing) {
+      supabase.from('settings').select('default_guest_limit').maybeSingle()
+        .then(({ data }) => { if (data) setGuestLimit(data.default_guest_limit as number); });
+      // #21: who will get the new-sail email (captains can read all profiles)
+      supabase.from('profiles').select('id', { count: 'exact', head: true })
+        .eq('status', 'approved').eq('notify_new_sails', true).neq('id', profile?.id ?? '')
+        .then(({ count }) => setAlertCount(count ?? null));
+    }
+    supabase.from('member_directory').select('*').eq('role', 'captain').then(({ data }) => {
       const list = (data ?? []) as Member[];
       setCaptains(list);
       if (!editing) setAboard(new Set(list.map((m) => m.id)));
@@ -36,7 +48,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const s = data as Sail | null;
         if (!s) return;
         setTitle(s.title); setStart(toLocalInput(s.starts_at)); setEnd(toLocalInput(s.ends_at));
-        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note);
+        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit);
       });
       supabase.from('bring_items').select('*').eq('sail_id', sailId).order('created_at').then(({ data }) => {
         const items = (data ?? []) as BringItem[];
@@ -44,7 +56,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         setChips(items.map((i) => i.label));
       });
     }
-  }, [sailId, editing]);
+  }, [sailId, editing, profile?.id]);
 
   const endIso = () => (editing ? new Date(end) : new Date(new Date(start).getTime() + hours * 3600_000)).toISOString();
 
@@ -55,7 +67,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
       if (editing) {
         await rpc('update_sail', {
           p_sail: sailId, p_title: title, p_starts_at: new Date(start).toISOString(), p_ends_at: endIso(),
-          p_event_tag: tag, p_details: details || null, p_bring_note: bringNote,
+          p_event_tag: tag, p_details: details || null, p_bring_note: bringNote, p_guest_limit: guestLimit,
         });
         // Sync bring chips: add new ones, remove ones that were taken off.
         const removed = existingItems.filter((i) => !chips.includes(i.label));
@@ -67,7 +79,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const id = await rpc<string>('create_sail', {
           p_title: title, p_starts_at: new Date(start).toISOString(), p_ends_at: endIso(),
           p_event_tag: tag || null, p_details: details || null, p_bring_note: null,
-          p_held_seats: held, p_sailor_ids: [...aboard], p_notify: notify, p_bring_items: chips,
+          p_held_seats: held, p_captain_ids: [...aboard], p_notify: notify, p_bring_items: chips, p_guest_limit: guestLimit,
         });
         navigate(`/sail/${id}`);
       }
@@ -95,7 +107,10 @@ export default function SailForm({ sailId }: { sailId?: string }) {
             {events.map((ev) => <option key={ev.id} value={ev.name}>{ev.name}</option>)}
           </select>
         </label>
-        <p className="muted small m0">Captains can change this list in Admin.</p>
+        {tag && events.find((ev) => ev.name === tag)?.description && (
+          <p className="small event-desc m0">{events.find((ev) => ev.name === tag)?.description}</p>
+        )}
+        <p className="muted small m0">Captains can change this list in the Captains menu.</p>
         <label>Details<textarea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Meeting spot, plan for the day…" /></label>
         <div className="stack-s">
           <span className="label">What to bring</span>
@@ -128,18 +143,26 @@ export default function SailForm({ sailId }: { sailId?: string }) {
           </p>
         </section>
       )}
+      <section className="card stack-s">
+        <label>Guests each passenger can bring
+          <select value={guestLimit} onChange={(e) => setGuestLimit(Number(e.target.value))}>
+            {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 0 ? 'No guests' : n}</option>)}
+          </select>
+        </label>
+        <p className="muted small m0">Guests take passenger seats. If a party doesn’t fit, the rest go on the waitlist.</p>
+      </section>
       {editing && <p className="muted small">Change captains and held seats from the sail page.</p>}
 
       {!editing && (
         <label className="check card">
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          Email everyone who gets sail alerts about this sail
+          Email members about this sail{alertCount !== null && ` (${alertCount} ${alertCount === 1 ? 'person gets' : 'people get'} new-sail alerts)`}
         </label>
       )}
 
       {error && <p className="error-text">{error}</p>}
       <button className="primary" disabled={busy || passengerSeats < 0 || !start}>
-        {editing ? 'Save changes' : notify ? 'Post sail and email everyone' : 'Post sail quietly'}
+        {editing ? 'Save changes' : notify ? `Post sail and email ${alertCount ?? ''} ${alertCount === 1 ? 'person' : 'people'}`.replace('  ', ' ') : 'Post sail quietly'}
       </button>
     </form>
   );

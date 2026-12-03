@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { forecastFor, parseNearshore, parseWindWaves, verdictFor } from '../../supabase/functions/refresh-weather/verdict.ts';
+import { forecastFor, parseNearshore, parseWindWaves, verdictFor, wavesText } from '../../supabase/functions/refresh-weather/verdict.ts';
 
 // Real product returned by marine-mcp get_nearshore_forecast (Dec 1, 2026).
 const raw = `Expires:202612021015;;285230
@@ -51,10 +51,13 @@ assert.equal(f.verdict, 'good sailing');
 assert.equal(f.temp_f, 52);
 assert.equal(f.wind_text, '10–15 kt');
 assert.equal(f.short_forecast, 'Partly Sunny, 10% chance of rain');
+assert.equal(f.waves_text, '1–2 ft');            // #25 range from "Waves 1 to 2 ft"
+assert.equal(f.wave_min_ft, 1);
 
 // Evening sail spanning two periods takes the worst waves (3 ft) — still not over 3
 const evening = forecastFor({ start: Date.parse('2026-12-02T17:00:00-06:00'), end: Date.parse('2026-12-02T20:00:00-06:00') }, periods, null, ['Small Craft Advisory']);
 assert.equal(evening.wave_ft, 3);
+assert.equal(evening.waves_text, '1–3 ft');      // #25 "Waves 1 to 3 ft" -> "1–3 ft"
 assert.equal(evening.alerts, 'Small Craft Advisory');
 
 // Phrasing variants
@@ -68,4 +71,10 @@ assert.deepEqual(verdictFor(15, 25, 6).flags, ['might be bumpy']);
 assert.deepEqual(verdictFor(10, 15, 4).flags, ['might be bumpy']);
 assert.equal(verdictFor(8, 8, 1).verdict, 'good sailing');
 assert.equal(forecastFor(sail, [], null, []).verdict, 'conditions unavailable');
+// #25 wording
+assert.equal(wavesText(0, 2), 'up to 2 ft');     // "Waves 2 ft or less"
+assert.equal(wavesText(null, 2), 'up to 2 ft');
+assert.equal(wavesText(2, 2), '2 ft');
+assert.equal(wavesText(null, null), null);
+assert.equal(forecastFor(sail, parseNearshore(raw.replace(/Waves 1 to\n2 ft/, 'Waves 2 ft or less')), null, []).waves_text, 'up to 2 ft');
 console.log('weather tests passed');
