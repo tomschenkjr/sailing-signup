@@ -24,13 +24,13 @@ export default function Pending() {
       <div className="card login">
         <h2>{rejected ? 'Account not approved' : 'Waiting for approval'}</h2>
         {rejected ? (
-          <p>A sailor declined this account. Reach out to them if you think that's a mistake.</p>
+          <p>A captain declined this account. Reach out to them if you think that's a mistake.</p>
         ) : (
           <>
-            <p>Thanks for signing up, {session?.user.email}. A sailor will approve your account,
+            <p>Thanks for signing up, {session?.user.email}. A captain will approve your account,
               and you'll get an email when you can start signing up for sails.</p>
             <form onSubmit={save} className="stack">
-              <p className="muted small">Tell the sailors who you are:</p>
+              <p className="muted small">Tell the captains who you are:</p>
               <label>Your name<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
               <label>Mobile (optional)<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
               <button className="primary">{saved ? 'Saved ✓' : 'Save'}</button>

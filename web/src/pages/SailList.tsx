@@ -66,7 +66,7 @@ export default function SailList() {
               </div>
             </div>
             <div className="sail-status">
-              {crewing && <span className="badge good">Sailor</span>}
+              {crewing && <span className="badge good">Captain</span>}
               {mine?.status === 'confirmed' && <span className="badge good">You’re on</span>}
               {mine?.status === 'waitlist' && <span className="badge calm">Waitlist</span>}
             </div>
