@@ -31,6 +31,21 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 
 On their Profile, people pick genres and add favourite artists and songs (up to 25 each), and can say which service they listen on (Tidal, Spotify, Apple Music) with an optional link. Each sail page shows **Music aboard**: what the members with a seat and the captains aboard like, most popular first. Guests aren't counted because they have no profile. Only captains and people on that sail see it, and people only see their own music on their profile. The playlist agent reads the same thing through the MCP tool `get_sail_music` (see #29).
 
+### Connecting Spotify or Tidal
+
+People can also **connect** Spotify or Tidal from their Profile. We import their top artists, top tracks and genres (Spotify) or the artists and tracks in their My Collection (Tidal), re-import weekly, and only ever read. Disconnecting removes what was imported.
+
+How it works: the `music-connect` edge function runs the OAuth login (authorization code + PKCE), encrypts the tokens with `MUSIC_TOKEN_KEY` before storing them (`music_connections`, readable only by the service role), and writes the favourites to `music_imports`.
+
+Setup (details in the comment on #14):
+1. Create a developer app with **Spotify** (developer.spotify.com, needs Spotify Premium on your account) and/or **Tidal** (developer.tidal.com). Register this redirect URI in each:
+   `https://<project-ref>.supabase.co/functions/v1/music-connect/callback`
+   Scopes: Spotify `user-top-read user-library-read`; Tidal `user.read collection.read`.
+2. Add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `TIDAL_CLIENT_ID` and `MUSIC_TOKEN_KEY` (a long random string; changing it later means everyone reconnects), then run **Deploy Supabase**.
+3. **Spotify allows at most 5 people** on a Development Mode app. Add each by name and Spotify email under the app's **User Management**. Anyone else gets a "not allowed" message and can keep typing their favourites.
+
+The Connect button only shows for a service whose keys are set.
+
 ## Captains tab
 
 - Approve or decline new accounts; make someone a captain or passenger.

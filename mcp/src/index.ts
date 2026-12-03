@@ -146,7 +146,7 @@ server.registerTool('get_sail', {
 
 server.registerTool('get_sail_music', {
   description: 'Favourite music of the people aboard a sail (members with a seat plus the captains aboard; guests have no profile). '
-    + 'Returns genre/artist/song counts, most popular first, and each person\'s list and streaming service. Use this to build the sail\'s playlist.',
+    + 'Returns genre/artist/song counts (typed and imported from connected Spotify/Tidal accounts), most popular first, and each person\'s lists and streaming service. Use this to build the sail\'s playlist.',
   inputSchema: { sail_id: sailId },
 }, wrap(async ({ sail_id }) => {
   const summary = await rpc('sail_music', { p_sail: sail_id });
@@ -156,15 +156,27 @@ server.registerTool('get_sail_music', {
     people(),
   ]);
   const ids = [...new Set([...(crew.data ?? []).map((r) => r.captain_id as string), ...(seats.data ?? []).map((r) => r.user_id as string)])];
-  const { data: music, error } = await admin.from('profile_music').select('*').in('user_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
-  if (error) throw new Error(error.message);
+  const inIds = ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
+  const [{ data: music, error }, { data: imported, error: e2 }] = await Promise.all([
+    admin.from('profile_music').select('*').in('user_id', inIds),
+    admin.from('music_imports').select('user_id, service, genres, artists, songs, synced_at').in('user_id', inIds),
+  ]);
+  if (error || e2) throw new Error((error ?? e2)!.message);
   const name = (id: string) => all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || id;
+  const who = [...new Set([...(music ?? []).map((m) => m.user_id as string), ...(imported ?? []).map((m) => m.user_id as string)])];
   return {
     ...summary,
-    people: (music ?? []).map((m) => ({
-      name: name(m.user_id), genres: m.genres, artists: m.artists, songs: m.songs,
-      service: m.service, service_url: m.service_url,
-    })),
+    people: who.map((id) => {
+      const m = (music ?? []).find((x) => x.user_id === id);
+      return {
+        name: name(id),
+        typed: m ? { genres: m.genres, artists: m.artists, songs: m.songs } : null,
+        service: m?.service ?? null, service_url: m?.service_url ?? null,
+        // Imported from connected Spotify / Tidal accounts (top artists and tracks).
+        imported: (imported ?? []).filter((x) => x.user_id === id)
+          .map((x) => ({ from: x.service, genres: x.genres, artists: x.artists, songs: x.songs, synced_at: x.synced_at })),
+      };
+    }),
   };
 }));
 

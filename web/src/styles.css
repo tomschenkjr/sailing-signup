@@ -159,3 +159,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; }
 .toggle-row input { margin-top: .2rem; }
 .small-btn { white-space: nowrap; }
 ol.list li.muted { list-style: none; }
+
+/* Connected music accounts (Profile) */
+.card-inset { border: 1px solid var(--line, #DCE4EA); border-radius: 12px; padding: .7rem .8rem; }
+p.warn { color: var(--warn); }

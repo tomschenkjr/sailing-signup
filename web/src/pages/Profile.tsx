@@ -3,6 +3,7 @@ import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { MusicService, PreferenceOption, ProfileMusic } from '../lib/types';
 import { ChipInput } from '../components';
+import { MusicConnections } from './MusicConnections';
 
 const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
 const SERVICES: [MusicService, string][] = [['tidal', 'Tidal'], ['spotify', 'Spotify'], ['apple_music', 'Apple Music'], ['other', 'Other']];
@@ -124,6 +125,7 @@ export default function ProfilePage() {
             </label>
           )}
           <p className="muted small m0">Up to 25 of each.</p>
+          {profile && <MusicConnections userId={profile.id} />}
         </fieldset>
 
         <fieldset className="stack-s plain">

@@ -129,3 +129,22 @@ export interface SailMusic {
   songs: MusicCount[];
   services: Partial<Record<MusicService, number>>;
 }
+
+export type ConnectService = 'spotify' | 'tidal';
+
+export interface MusicConnection {
+  service: ConnectService;
+  display_name: string | null;
+  connected_at: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
+export interface MusicImport {
+  user_id: string;
+  service: ConnectService;
+  genres: string[];
+  artists: string[];
+  songs: string[];
+  synced_at: string;
+}

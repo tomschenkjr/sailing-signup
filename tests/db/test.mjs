@@ -355,4 +355,23 @@ await as('p9'); assertEq((await q(`select (sail_music($1)->>'aboard')::int a`, [
 await as('p10'); await expectErr(`select sail_music($1)`, [ms], '#14 people not on the sail cannot');
 await db.exec(`reset role`);
 
+// #14 connected accounts: imports count toward the sail's music; tokens stay private
+await db.exec(`set role service_role`);
+await q(`insert into music_connections (user_id, service, display_name, token_cipher) values ($1, 'spotify', 'Priya R', 'sealed')`, [ids.p9]);
+await q(`insert into music_imports (user_id, service, genres, artists, songs) values ($1, 'spotify', '{Quiet Storm}', '{Sade,Khruangbin}', '{"Peg — Steely Dan"}')`, [ids.p9]);
+await db.exec(`set role authenticated`);
+await as('p9');
+await expectErr(`select token_cipher from music_connections`, [], '#14 people cannot read stored tokens');
+assertEq((await q(`select service, display_name from my_music_connections()`)).rows, [{ service: 'spotify', display_name: 'Priya R' }], '#14 people see their own connection');
+await as('p8'); assertEq((await q(`select count(*)::int c from my_music_connections()`)).rows[0].c, 0, '#14 …and not other people’s');
+assertEq((await q(`select count(*)::int c from music_imports`)).rows[0].c, 0, '#14 imports follow the same privacy as typed music');
+await as('s1');
+const sm2 = (await q(`select sail_music($1) m`, [ms])).rows[0].m;
+assertEq({ sade: sm2.artists.find((a) => a.name.toLowerCase() === 'sade')?.count, khr: sm2.artists.find((a) => a.name === 'Khruangbin')?.count,
+  storm: sm2.genres.some((g) => g.name === 'Quiet Storm'), spotify: sm2.services.spotify, shared: sm2.shared },
+  { sade: 1, khr: 1, storm: true, spotify: 1, shared: 3 }, '#14 imported favourites count once per person alongside typed ones');
+await as('p9'); await q(`select disconnect_music('spotify')`);
+await db.exec(`reset role`);
+assertEq((await q(`select count(*)::int c from music_imports where user_id=$1`, [ids.p9])).rows[0].c, 0, '#14 disconnecting removes imported favourites');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');
