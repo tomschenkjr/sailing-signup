@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import { displayName, fmtStamp } from '../lib/format';
+import { displayName } from '../lib/format';
 import type { Announcement, Member } from '../lib/types';
-import { ErrorNote, useLoader } from '../components';
+import { ErrorNote, MessageItem, useLoader } from '../components';
 
 export default function News() {
-  const { isSailor } = useSession();
+  const { profile, isSailor: isCaptain } = useSession();
+  const me = profile!.id;
   const [body, setBody] = useState('');
   const { data, error, setError, busy, act } = useLoader(async () => {
     const [a, m] = await Promise.all([
@@ -24,7 +25,7 @@ export default function News() {
     <div className="stack">
       <h2>Announcements</h2>
       <ErrorNote error={error} onClose={() => setError(null)} />
-      {isSailor && (
+      {isCaptain && (
         <form className="card stack-s" onSubmit={(e) => {
           e.preventDefault();
           if (!body.trim()) return;
@@ -37,8 +38,11 @@ export default function News() {
       {data?.items.length === 0 && <div className="card muted">No announcements yet.</div>}
       {data?.items.map((a) => (
         <article key={a.id} className="card">
-          <div className="small muted">{displayName(a.author_id ? data.members.get(a.author_id) : null)} · {fmtStamp(a.created_at)}</div>
-          <p className="pre m0">{a.body}</p>
+          <MessageItem m={a} busy={busy}
+            authorName={displayName(a.author_id ? data.members.get(a.author_id) : null)}
+            canEdit={a.author_id === me} canDelete={a.author_id === me || isCaptain}
+            onEdit={(text) => act(() => rpc('edit_message', { p_id: a.id, p_body: text }))}
+            onDelete={() => act(() => rpc('delete_message', { p_id: a.id }))} />
         </article>
       ))}
     </div>

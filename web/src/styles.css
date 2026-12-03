@@ -118,3 +118,26 @@ ol.list { list-style: decimal inside; }
 
 .error { display: flex; justify-content: space-between; gap: 1rem; background: var(--warn-bg); color: var(--warn); padding: .7rem 1rem; border-radius: 10px; }
 .error-text { color: var(--warn); }
+
+/* chips */
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { display: inline-flex; align-items: center; gap: .3rem; background: var(--sea); color: var(--navy); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .7rem; font-size: .9rem; line-height: 1.2; }
+.chip button { background: none; border: 0; padding: 0 .1rem; color: var(--muted); font-size: 1.05rem; line-height: 1; cursor: pointer; }
+.chip.claimed { background: var(--good-bg); color: var(--good); border-color: transparent; }
+.chip.mine { background: var(--navy); color: #fff; border-color: transparent; }
+.chip.mine button { color: #d6e4ee; }
+button.chip { cursor: pointer; font: inherit; font-size: .9rem; }
+button.chip:disabled { cursor: default; opacity: 1; }
+.chip .who { font-size: .78rem; opacity: .85; }
+.chip.pref { background: var(--calm-bg); color: var(--calm); border-color: transparent; font-size: .75rem; padding: .1rem .5rem; }
+.chip.toggle.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.chip-input { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: .4rem; background: #fff; }
+.chip-input input { flex: 1; min-width: 8rem; border: 0; padding: .3rem; }
+.chip-input input:focus { outline: none; }
+.chip-input:focus-within { border-color: var(--navy-2); }
+.heads-up { background: var(--calm-bg); color: var(--calm); border-radius: 10px; padding: .5rem .75rem; font-size: .9rem; }
+.label { font-size: .9rem; font-weight: 500; }
+.chips.inline { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+.chip-label { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.chip-label:disabled { cursor: default; opacity: 1; }
+label.check.card { flex-direction: row; }

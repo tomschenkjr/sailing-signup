@@ -6,18 +6,28 @@ const q = (s, p) => db.query(s, p);
 
 await db.exec(`
 create role anon; create role authenticated; create role service_role bypassrls;  -- as on Supabase
+-- On Supabase, migrations run as "postgres", which is NOT a superuser. Mirror that so
+-- permission bugs (like #3) show up here.
+create role app_owner nosuperuser;
+grant create, usage on schema public to app_owner;
+grant authenticated, anon, service_role to app_owner;
 create schema auth;
+grant usage on schema auth to app_owner;
 grant usage on schema auth to authenticated, anon, service_role;
 grant usage on schema public to authenticated, anon, service_role;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-grant execute on function auth.uid() to authenticated, anon, service_role;
+grant execute on function auth.uid() to authenticated, anon, service_role, app_owner;
+grant select, references, trigger on auth.users to app_owner;
+alter table auth.users owner to app_owner;
 `);
 const dir = new URL('../../supabase/migrations/', import.meta.url);
+await db.exec(`set role app_owner`);
 for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
   await db.exec(fs.readFileSync(new URL(f, dir), 'utf8'));
 }
+await db.exec(`reset role`);
 
 const ids = {};
 const mk = async (name) => {
@@ -117,6 +127,7 @@ await db.exec(`reset role`);
 await as('p5');
 await db.exec(`set role authenticated`);
 assertEq((await q(`select count(*)::int c from sails`)).rows[0].c, 1, 'approved user sees sails');
+assertEq((await q(`select * from sail_summary`)).rows.length, 1, 'approved user can read sail_summary with seat counts (#3)');
 assertEq((await q(`select count(*)::int c from profiles`)).rows[0].c, 1, 'passenger sees only own profile');
 assertEq((await q(`select count(*)::int c from member_directory where email is not null`)).rows[0].c, 0, 'passenger cannot see emails');
 await expectErr(`insert into sails (starts_at, ends_at) values (now(), now() + interval '1h')`, [], 'direct insert blocked');
@@ -137,4 +148,71 @@ assertEq(by, ids.s1, 'service role acts as named sailor');
 await q(`select set_config('request.jwt.claims', '', false)`);
 await as('p3');
 await expectErr(`select create_sail('x', now(), now() + interval '1h')`, [], 'passenger cannot create sail');
+
+// ---------------- v0.2.0 ----------------
+const countNotes = async (subjectLike) => (await q(`select count(*)::int c from notifications where subject like $1`, [subjectLike])).rows[0].c;
+
+// #2 posting without an alert; #7 bring chips created with the sail
+await as('s1');
+const before = await countNotes('New sail:%');
+const quiet = (await q(`select create_sail('Quiet sail', now() + interval '4 days', now() + interval '4 days 3 hours',
+  null, null, null, 1, null, false, array['Rosé','  ','Swimsuits']) as id`)).rows[0].id;
+assertEq(await countNotes('New sail:%'), before, '#2 no alert when p_notify is false');
+assertEq((await q(`select label from bring_items where sail_id=$1 order by created_at`, [quiet])).rows.map(r => r.label), ['Rosé', 'Swimsuits'], '#7 bring chips saved, blanks skipped');
+await q(`select create_sail('Loud sail', now() + interval '5 days', now() + interval '5 days 3 hours')`);
+assertEq(await countNotes('New sail:%') > before, true, '#2 alert by default');
+
+// #1 wording
+await as('p6');
+await expectErr(`select add_hold($1)`, [quiet], '#1 says captains');
+
+// #4 edit / delete messages
+await as('s1');
+const ann = (await q(`select post_message(null, 'Dock party at 5') as id`)).rows[0].id;
+await as('p6');
+await expectErr(`select edit_message($1, 'hacked')`, [ann], '#4 others cannot edit');
+await expectErr(`select delete_message($1)`, [ann], '#4 passengers cannot delete others');
+await as('s1');
+await q(`select edit_message($1, 'Dock party at 6')`, [ann]);
+const edited = (await q(`select body, edited_at is not null as e from announcements where id=$1`, [ann])).rows[0];
+assertEq([edited.body, edited.e], ['Dock party at 6', true], '#4 author edits, marked edited');
+await q(`select delete_message($1)`, [ann]);
+assertEq((await q(`select count(*)::int c from announcements where id=$1`, [ann])).rows[0].c, 0, '#4 delete works');
+
+// #5 event list
+const evId = (await q(`select add_event_type('Regatta') as id`)).rows[0].id;
+await expectErr(`select add_event_type('Regatta')`, [], '#5 no duplicates');
+const bm = (await q(`select id from event_types where name='Boatmakase'`)).rows[0].id;
+await q(`select rename_event_type($1, 'Boatmakase Night')`, [bm]);
+assertEq((await q(`select count(*)::int c from sails where event_tag='Boatmakase'`)).rows[0].c, 0, '#5 rename relabels sails');
+await q(`select delete_event_type($1)`, [evId]);
+await as('p6');
+await expectErr(`select add_event_type('Pirates')`, [], '#5 passengers cannot edit list');
+
+// #6 preferences
+const opt = Object.fromEntries((await q(`select id, label from preference_options`)).rows.map(r => [r.label, r.id]));
+assertEq(Object.keys(opt).includes('Vegetarian') && Object.keys(opt).includes('Pescatarian'), true, '#6 seeded options');
+await q(`select set_my_preferences($1)`, [[opt['Vegetarian'], opt['Motion sensitive']]]);
+await q(`select set_my_preferences($1)`, [[opt['Vegetarian']]]);
+assertEq((await q(`select count(*)::int c from profile_preferences where user_id=$1`, [ids.p6])).rows[0].c, 1, '#6 preferences replace, not append');
+await expectErr(`select add_preference_option('Vegan')`, [], '#6 passengers cannot edit options');
+await as('s1');
+const vegan = (await q(`select add_preference_option('Vegan') as id`)).rows[0].id;
+await q(`select rename_preference_option($1, 'Plant-based')`, [vegan]);
+await q(`select delete_preference_option($1)`, [opt['Vegetarian']]);
+assertEq((await q(`select count(*)::int c from profile_preferences where user_id=$1`, [ids.p6])).rows[0].c, 0, '#6 deleting an option clears picks');
+await as('p7');
+await q(`select set_my_preferences($1)`, [[opt['Halal']]]);
+await as('p6');
+await q(`select set_my_preferences($1)`, [[opt['Gluten-free']]]);
+await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from profile_preferences`)).rows[0].c, 1, '#6 passengers see only their own picks');
+assertEq((await q(`select count(*)::int c from preference_options`)).rows[0].c >= 6, true, '#6 options readable');
+assertEq((await q(`select count(*)::int c from event_types`)).rows[0].c >= 3, true, '#5 events readable');
+await db.exec(`reset role`);
+await as('s1');
+await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from profile_preferences`)).rows[0].c, 2, '#6 captains see everyone\'s picks');
+await db.exec(`reset role`);
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

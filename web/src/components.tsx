@@ -66,3 +66,123 @@ export function Section({ title, children, right }: { title: string; children: R
     </section>
   );
 }
+
+/** Type a word or phrase and press Enter (or comma) to make it a chip. */
+export function ChipInput({ chips, onChange, placeholder }: {
+  chips: string[]; onChange: (next: string[]) => void; placeholder?: string;
+}) {
+  const [text, setText] = useState('');
+  const add = () => {
+    const v = text.trim().replace(/,$/, '').trim();
+    if (v && !chips.some((c) => c.toLowerCase() === v.toLowerCase())) onChange([...chips, v]);
+    setText('');
+  };
+  return (
+    <div className="chip-input">
+      {chips.map((c) => (
+        <span key={c} className="chip">
+          {c}
+          <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(chips.filter((x) => x !== c))}>×</button>
+        </span>
+      ))}
+      <input
+        value={text}
+        placeholder={chips.length ? 'Add another…' : placeholder}
+        onChange={(e) => (e.target.value.endsWith(',') ? (setText(e.target.value), setTimeout(add)) : setText(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); add(); }
+          if (e.key === 'Backspace' && !text && chips.length) onChange(chips.slice(0, -1));
+        }}
+        onBlur={add}
+      />
+    </div>
+  );
+}
+
+/** A list captains can add to, rename and delete from (special events, preference options). */
+export function EditableList({ items, onAdd, onRename, onDelete, busy, addLabel, deleteWarning }: {
+  items: { id: string; label: string }[];
+  onAdd: (label: string) => void;
+  onRename: (id: string, label: string) => void;
+  onDelete: (id: string) => void;
+  busy: boolean;
+  addLabel: string;
+  deleteWarning?: (label: string) => string;
+}) {
+  const [adding, setAdding] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  return (
+    <div className="stack-s">
+      <ul className="list">
+        {items.map((it) => (
+          <li key={it.id} className="row between">
+            {editing === it.id ? (
+              <form className="row gap-s grow" onSubmit={(e) => {
+                e.preventDefault();
+                if (draft.trim() && draft.trim() !== it.label) onRename(it.id, draft.trim());
+                setEditing(null);
+              }}>
+                <input className="grow" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
+                <button className="small-btn" disabled={busy}>Save</button>
+                <button type="button" className="small-btn link" onClick={() => setEditing(null)}>Cancel</button>
+              </form>
+            ) : (
+              <>
+                <span>{it.label}</span>
+                <span className="row gap-s">
+                  <button className="small-btn link" disabled={busy} onClick={() => { setEditing(it.id); setDraft(it.label); }}>Rename</button>
+                  <button className="small-btn link" disabled={busy} onClick={() =>
+                    (!deleteWarning || confirm(deleteWarning(it.label))) && onDelete(it.id)}>Delete</button>
+                </span>
+              </>
+            )}
+          </li>
+        ))}
+        {items.length === 0 && <li className="muted small">Nothing on the list yet.</li>}
+      </ul>
+      <form className="row gap-s" onSubmit={(e) => { e.preventDefault(); if (adding.trim()) { onAdd(adding.trim()); setAdding(''); } }}>
+        <input className="grow" value={adding} onChange={(e) => setAdding(e.target.value)} placeholder={addLabel} />
+        <button className="secondary" disabled={busy || !adding.trim()}>Add</button>
+      </form>
+    </div>
+  );
+}
+
+/** One announcement or sail message, with Edit (author) and Delete (author or captain). */
+export function MessageItem({ m, authorName, canEdit, canDelete, busy, onEdit, onDelete }: {
+  m: { id: string; body: string; created_at: string; edited_at: string | null };
+  authorName: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  busy: boolean;
+  onEdit: (body: string) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(m.body);
+  return (
+    <div className="stack-s">
+      <div className="row between wrap">
+        <span className="small muted">{authorName} · {fmtStamp(m.created_at)}{m.edited_at && ' · edited'}</span>
+        {!editing && (canEdit || canDelete) && (
+          <span className="row gap-s">
+            {canEdit && <button className="small-btn link" disabled={busy} onClick={() => { setDraft(m.body); setEditing(true); }}>Edit</button>}
+            {canDelete && <button className="small-btn link" disabled={busy}
+              onClick={() => confirm('Delete this message? This can’t be undone.') && onDelete()}>Delete</button>}
+          </span>
+        )}
+      </div>
+      {editing ? (
+        <form className="stack-s" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onEdit(draft); setEditing(false); } }}>
+          <textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <p className="muted small m0">Edits don’t send a new email.</p>
+          <div className="row gap-s">
+            <button className="small-btn primary" disabled={busy || !draft.trim()}>Save</button>
+            <button type="button" className="small-btn link" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </form>
+      ) : <div className="pre">{m.body}</div>}
+    </div>
+  );
+}

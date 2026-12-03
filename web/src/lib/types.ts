@@ -58,6 +58,7 @@ export interface Announcement {
   author_id: string | null;
   body: string;
   created_at: string;
+  edited_at: string | null;
 }
 
 export interface Forecast {
@@ -76,4 +77,17 @@ export interface Forecast {
   risk_level: string | null;
 }
 
-export const EVENT_TAGS = ['Boatmakase', 'Fireworks', 'Air & Water Show', 'Sunset', 'Race'];
+export interface EventType {
+  id: string;
+  name: string;
+}
+
+export interface PreferenceOption {
+  id: string;
+  label: string;
+}
+
+export interface ProfilePreference {
+  user_id: string;
+  option_id: string;
+}

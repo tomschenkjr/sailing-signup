@@ -1,6 +1,6 @@
 # ⛵ Sailing Signup
 
-A small web app for friends to sign up for sails. Sailors post dates and manage the roster; passengers grab a seat or join the waitlist, claim what to bring, and get email updates. Each sail shows the forecast and a simple verdict.
+A small web app for friends to sign up for sails. Captains post dates and manage the roster; passengers grab a seat or join the waitlist, claim what to bring, share preferences (vegetarian, motion sensitive…), and get email updates. Sails within a day show the forecast and a simple verdict.
 
 **Stack:** static React site on GitHub Pages + [Supabase](https://supabase.com) (auth, Postgres, edge functions, cron) + Resend for email. An MCP server lets Claude or another agent manage everything from chat.
 
@@ -14,12 +14,22 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 ## How seats work
 
 - **Hard cap: 12 aboard** (Coast Guard).
-- Passenger seats = **12 − sailors attending − held seats**. Typical sail: 4 sailors, 1 hold → **7 passenger seats**.
-- First come, first served. When a seat opens (someone leaves, a sailor drops off, a hold is released) the **first person on the waitlist moves up automatically** and gets an email.
-- **Holds** are seats sailors keep back for guests. A sailor can add a hold (if a seat is open), **give a hold to a specific person**, or **release it to the waitlist**.
-- **Demote** moves a passenger to the front of the waitlist and turns their seat into a hold, so a sailor can give it to someone specific (or release it back).
-- Sailors can remove themselves or another sailor from a sail; the freed seat goes to the waitlist.
-- New accounts wait for a sailor to approve them. Any approved member can be made a sailor.
+- Passenger seats = **12 − captains attending − held seats**. Typical sail: 4 captains, 1 hold → **7 passenger seats**.
+- First come, first served. When a seat opens (someone leaves, a captain drops off, a hold is released) the **first person on the waitlist moves up automatically** and gets an email.
+- **Holds** are seats captains keep back for guests. A captain can add a hold (if a seat is open), **give a hold to a specific person**, or **release it to the waitlist**.
+- **Demote** moves a passenger to the front of the waitlist and turns their seat into a hold, so a captain can give it to someone specific (or release it back).
+- Captains can remove themselves or another captain from a sail; the freed seat goes to the waitlist.
+- New accounts wait for a captain to approve them. Any approved member can be made a captain.
+
+(In the database, captains have `role = 'sailor'`; the app and emails say "captain".)
+
+## Captains' Admin tab
+
+- Approve or decline new accounts; make someone a captain or passenger.
+- Edit the **special events** list (Boatmakase, Fireworks, …) used to tag sails. Renaming relabels existing sails.
+- Edit the **passenger preference** options. Passengers pick theirs on Profile; only captains see them, next to names on each sail with a "heads up" summary.
+- When posting a sail, choose whether to email members, and type **what to bring** as chips; passengers tap a chip to claim it.
+- Authors can edit their announcements and messages; captains can delete any.
 
 ## Weather
 
@@ -79,7 +89,7 @@ Then **Settings → Pages → Source: GitHub Actions**.
 
 Both re-run on their own when you push changes.
 
-### 4. Make yourself the first sailor
+### 4. Make yourself the first captain
 
 Open the site and sign in once (you'll see "Waiting for approval"). Then in Supabase **SQL Editor**:
 
@@ -87,7 +97,7 @@ Open the site and sign in once (you'll see "Waiting for approval"). Then in Supa
 update profiles set role = 'sailor', status = 'approved' where email = 'you@example.com';
 ```
 
-Approve the other sailors in the app's **Admin** tab and tap **Make sailor**.
+Approve the other captains in the app's **Admin** tab and tap **Make captain**.
 
 ### Local development
 
@@ -98,7 +108,7 @@ npm install && npm run dev
 
 ## MCP server (manage from Claude)
 
-The MCP server runs on your computer and acts as one sailor using the service-role key, so keep it local and never commit the key.
+The MCP server runs on your computer and acts as one captain using the service-role key, so keep it local and never commit the key.
 
 ```sh
 cd mcp && npm install && npm run build
@@ -122,7 +132,7 @@ Add to Claude Desktop's `claude_desktop_config.json` (or `claude mcp add` in Cla
 }
 ```
 
-Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `set_sailor_aboard`, `add_hold`, `release_hold`, `fill_hold`, `promote`, `demote`, `remove_passenger`, `post_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
+Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_hold`, `release_hold`, `fill_hold`, `promote`, `demote`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
 
 ## Tests
 
