@@ -49,20 +49,20 @@ const assertEq = (a, b, label) => {
 for (const n of ['s1', 's2', 's3', 's4']) await mk(n);
 for (let i = 1; i <= 12; i++) await mk('p' + i);
 
-await q(`update profiles set role='sailor', status='approved' where email='s1@x.com'`);
+await q(`update profiles set role='captain', status='approved' where email='s1@x.com'`);
 await as('s1');
 for (const n of ['s2', 's3', 's4']) {
   await call(`select set_account_status($1,'approved')`, [ids[n]]);
-  await call(`select set_role($1,'sailor')`, [ids[n]]);
+  await call(`select set_role($1,'captain')`, [ids[n]]);
 }
 for (let i = 1; i <= 11; i++) await call(`select set_account_status($1,'approved')`, [ids['p' + i]]);
 
 const sail = (await call(`select create_sail('Evening sail', now() + interval '2 days', now() + interval '2 days 3 hours', 'Boatmakase') as id`)).rows[0].id;
-const summary = async () => (await q(`select sailor_count, held_seats, confirmed_count, waitlist_count, passenger_capacity from sail_summary where id=$1`, [sail])).rows[0];
-assertEq(await summary(), { sailor_count: 4, held_seats: 1, confirmed_count: 0, waitlist_count: 0, passenger_capacity: 7 }, 'new sail: 4 sailors, 1 hold, 7 seats');
+const summary = async () => (await q(`select captain_count, held_seats, confirmed_count, waitlist_count, passenger_capacity from sail_summary where id=$1`, [sail])).rows[0];
+assertEq(await summary(), { captain_count: 4, held_seats: 1, confirmed_count: 0, waitlist_count: 0, passenger_capacity: 7 }, 'new sail: 4 sailors, 1 hold, 7 seats');
 
 const statuses = [];
-for (let i = 1; i <= 9; i++) { await as('p' + i); statuses.push((await call(`select join_sail($1) as s`, [sail])).rows[0].s); }
+for (let i = 1; i <= 9; i++) { await as('p' + i); statuses.push((await call(`select join_sail($1)->>'status' as s`, [sail])).rows[0].s); }
 assertEq(statuses, ['confirmed', 'confirmed', 'confirmed', 'confirmed', 'confirmed', 'confirmed', 'confirmed', 'waitlist', 'waitlist'], 'first 7 confirmed, then waitlist');
 await expectErr(`select join_sail($1)`, [sail], 'double signup');
 
@@ -74,19 +74,19 @@ await expectErr(`select release_hold($1)`, [sail], 'passenger cannot release hol
 
 await as('s1');
 await call(`select release_hold($1)`, [sail]);
-assertEq(await summary(), { sailor_count: 4, held_seats: 0, confirmed_count: 8, waitlist_count: 1, passenger_capacity: 8 }, 'release hold -> p8 promoted');
+assertEq(await summary(), { captain_count: 4, held_seats: 0, confirmed_count: 8, waitlist_count: 1, passenger_capacity: 8 }, 'release hold -> p8 promoted');
 
 await as('s2');
-await call(`select set_sailor_aboard($1,$2,false)`, [sail, ids.s2]);
-assertEq(await summary(), { sailor_count: 3, held_seats: 0, confirmed_count: 9, waitlist_count: 0, passenger_capacity: 9 }, 'sailor removes self -> p9 promoted');
+await call(`select set_captain_aboard($1,$2,false)`, [sail, ids.s2]);
+assertEq(await summary(), { captain_count: 3, held_seats: 0, confirmed_count: 9, waitlist_count: 0, passenger_capacity: 9 }, 'sailor removes self -> p9 promoted');
 
 await as('p10');
-assertEq((await call(`select join_sail($1) as s`, [sail])).rows[0].s, 'waitlist', 'p10 waitlisted (3 sailors + 9 = 12)');
+assertEq((await call(`select join_sail($1)->>'status' as s`, [sail])).rows[0].s, 'waitlist', 'p10 waitlisted (3 captains + 9 = 12)');
 await as('p11');
-assertEq((await call(`select join_sail($1) as s`, [sail])).rows[0].s, 'waitlist', 'p11 waitlisted at 12');
+assertEq((await call(`select join_sail($1)->>'status' as s`, [sail])).rows[0].s, 'waitlist', 'p11 waitlisted at 12');
 
 await as('s1');
-await expectErr(`select set_sailor_aboard($1,$2,true)`, [sail, ids.s2], 'cannot re-add sailor over 12');
+await expectErr(`select set_captain_aboard($1,$2,true)`, [sail, ids.s2], 'cannot re-add captain over 12');
 await expectErr(`select add_hold($1)`, [sail], 'cannot add hold when full');
 
 await as('p1');
@@ -96,11 +96,11 @@ assertEq([await st('p10'), await st('p11')], ['confirmed', 'waitlist'], 'p1 leav
 
 await as('s1');
 const p2signup = (await q(`select id from signups where sail_id=$1 and user_id=$2`, [sail, ids.p2])).rows[0].id;
-await call(`select demote($1)`, [p2signup]);
-assertEq((await summary()).held_seats, 1, 'demote turns seat into hold');
+await call(`select move_to_waitlist($1)`, [p2signup]);
+assertEq((await summary()).held_seats, 1, 'move to waitlist turns seat into hold');
 await call(`select fill_hold($1,$2)`, [sail, ids.p1]);
 assertEq((await q(`select status from signups where sail_id=$1 and user_id=$2`, [sail, ids.p1])).rows[0].status, 'confirmed', 'fill hold with specific person');
-const total = (await q(`select sailor_count + held_seats + confirmed_count as t from sail_summary where id=$1`, [sail])).rows[0].t;
+const total = (await q(`select captain_count + held_seats + confirmed_count as t from sail_summary where id=$1`, [sail])).rows[0].t;
 assertEq(total, 12, 'never more than 12 aboard');
 
 // bring list + messages
@@ -144,7 +144,7 @@ await q(`select set_config('request.jwt.claims', '{"role":"service_role"}', fals
 await q(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'x-acting-user': ids.s1 })]);
 const sid = (await q(`select create_sail('MCP sail', now() + interval '3 days', now() + interval '3 days 2 hours') as id`)).rows[0].id;
 const by = (await q(`select created_by from sails where id=$1`, [sid])).rows[0].created_by;
-assertEq(by, ids.s1, 'service role acts as named sailor');
+assertEq(by, ids.s1, 'service role acts as named captain');
 await q(`select set_config('request.jwt.claims', '', false)`);
 await as('p3');
 await expectErr(`select create_sail('x', now(), now() + interval '1h')`, [], 'passenger cannot create sail');
@@ -183,7 +183,7 @@ assertEq((await q(`select count(*)::int c from announcements where id=$1`, [ann]
 const evId = (await q(`select add_event_type('Regatta') as id`)).rows[0].id;
 await expectErr(`select add_event_type('Regatta')`, [], '#5 no duplicates');
 const bm = (await q(`select id from event_types where name='Boatmakase'`)).rows[0].id;
-await q(`select rename_event_type($1, 'Boatmakase Night')`, [bm]);
+await q(`select update_event_type($1, 'Boatmakase Night', null)`, [bm]);
 assertEq((await q(`select count(*)::int c from sails where event_tag='Boatmakase'`)).rows[0].c, 0, '#5 rename relabels sails');
 await q(`select delete_event_type($1)`, [evId]);
 await as('p6');
@@ -214,5 +214,115 @@ await as('s1');
 await db.exec(`set role authenticated`);
 assertEq((await q(`select count(*)::int c from profile_preferences`)).rows[0].c, 2, '#6 captains see everyone\'s picks');
 await db.exec(`reset role`);
+
+
+// ---------------- v0.3.0 ----------------
+// #10 nouns: no 'sailor' role left; the old value is rejected
+assertEq((await q(`select count(*)::int c from profiles where role = 'sailor'`)).rows[0].c, 0, '#10 no sailor roles remain');
+await as('s1');
+await expectErr(`select set_role($1, 'sailor')`, [ids.p9], '#10 old role name rejected');
+
+// A fresh sail: 4 captains + 1 hold -> 7 passenger seats, guest limit defaults to 2
+const g = (await q(`select create_sail('Guest sail', now() + interval '6 days', now() + interval '6 days 3 hours', 'Fireworks') as id`)).rows[0].id;
+assertEq((await q(`select guest_limit, passenger_capacity from sail_summary where id=$1`, [g])).rows[0], { guest_limit: 2, passenger_capacity: 7 }, '#20 default guest limit 2');
+const join = async (who, guests = []) => { await as(who); return (await q(`select join_sail($1, $2::jsonb) as r`, [g, JSON.stringify(guests)])).rows[0].r; };
+const confirmedNow = async () => (await q(`select count(*)::int c from signups where sail_id=$1 and status='confirmed'`, [g])).rows[0].c;
+
+// #20 guests: host + 2 guests all seated
+assertEq(await join('p1', [{ name: 'Ann', notes: 'Vegan' }, { name: 'Bo' }]), { status: 'confirmed', guests_seated: 2, guests_waiting: 0 }, '#20 host and 2 guests seated');
+await as('p2');
+await expectErr(`select join_sail($1, $2::jsonb)`, [g, JSON.stringify([{ name: 'a' }, { name: 'b' }, { name: 'c' }])], '#20 over the guest limit');
+await expectErr(`select join_sail($1, $2::jsonb)`, [g, JSON.stringify([{ name: '  ' }])], '#20 guest needs a name');
+await join('p3'); await join('p4');
+assertEq(await confirmedNow(), 5, '#20 five seats taken');
+// fill what fits: 2 seats left for p5 + 2 guests
+assertEq(await join('p5', [{ name: 'Cy' }, { name: 'Di' }]), { status: 'confirmed', guests_seated: 1, guests_waiting: 1 }, '#20 fill what fits, rest wait');
+await as('p6');
+await expectErr(`select add_guest($1, 'Eve')`, [g], '#20 must sign up before adding guests');
+await as('p1');
+await expectErr(`select add_guest($1, 'Fay')`, [g], '#20 add_guest respects the limit');
+
+// #24 confirmed_at
+const sg = async (where) => (await q(`select id, status, confirmed_at from signups where sail_id=$1 and ${where}`, [g])).rows[0];
+assertEq(Boolean((await sg(`user_id='${ids.p3}'`)).confirmed_at), true, '#24 confirmed on join');
+assertEq((await sg(`guest_name='Di'`)).confirmed_at, null, '#24 waitlisted has no confirmed date');
+
+// guest notes are private to the host and captains
+await as('p3'); await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from guest_details`)).rows[0].c, 0, '#20 other passengers cannot see guest notes');
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and guest_name is not null`, [g])).rows[0].c, 4, '#20 guest names are on the roster');
+await db.exec(`reset role`); await as('p1'); await db.exec(`set role authenticated`);
+assertEq((await q(`select notes from guest_details`)).rows.map(r => r.notes), ['Vegan'], '#20 host sees their guest notes');
+await db.exec(`reset role`); await as('s1'); await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from guest_details`)).rows[0].c, 1, '#20 captains see guest notes');
+await db.exec(`reset role`);
+
+// host leaves -> guests leave too -> waitlisted guest Di moves up and p5 is emailed
+await as('p1'); await q(`select leave_sail($1)`, [g]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and (user_id=$2 or host_user_id=$2)`, [g, ids.p1])).rows[0].c, 0, '#20 leaving removes your guests');
+const di = await sg(`guest_name='Di'`);
+assertEq([di.status, Boolean(di.confirmed_at)], ['confirmed', true], '#20/#24 waitlisted guest moves up with a confirmed date');
+assertEq((await q(`select count(*)::int c from notifications where user_id=$1 and subject like 'Your guest Di is on the boat%'`, [ids.p5])).rows[0].c, 1, '#20 host is emailed when their guest gets a seat');
+
+// #11 move_to_waitlist / move_to_boat, #24 clears and resets the date
+await join('p6'); await join('p8');   // fill the boat: 7 of 7
+assertEq(await confirmedNow(), 7, '#11 boat full before moving people');
+await as('s1');
+const p3s = await sg(`user_id='${ids.p3}'`);
+await q(`select move_to_waitlist($1)`, [p3s.id]);
+assertEq((await sg(`user_id='${ids.p3}'`)).confirmed_at, null, '#24 moving to the waitlist clears the date');
+assertEq((await sg(`user_id='${ids.p3}'`)).status, 'waitlist', '#11 move_to_waitlist puts them on the waitlist');
+await expectErr(`select move_to_boat($1)`, [p3s.id], '#11 move_to_boat refuses when no seat is open');
+await q(`select release_hold($1)`, [g]);
+assertEq((await sg(`user_id='${ids.p3}'`)).status, 'confirmed', '#11 releasing the hold moves the front of the waitlist up');
+await q(`select move_to_waitlist($1)`, [p3s.id]);
+await q(`update sails set held_seats = held_seats - 1 where id = $1`, [g]);   // open a seat without auto-filling it
+await q(`select move_to_boat($1)`, [p3s.id]);
+assertEq((await sg(`user_id='${ids.p3}'`)).status, 'confirmed', '#11 move_to_boat seats a waitlisted person');
+await as('p6'); await expectErr(`select move_to_boat($1)`, [p3s.id], '#11 passengers cannot move people');
+
+// captain removing a member removes their guests
+await as('s1');
+await q(`select remove_signup($1)`, [(await sg(`user_id='${ids.p5}'`)).id]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and host_user_id=$2`, [g, ids.p5])).rows[0].c, 0, '#20 removing a member removes their guests');
+
+// captains set the default; a sail can override it
+await as('p6'); await expectErr(`select set_default_guest_limit(0)`, [], '#20 passengers cannot change the default');
+await as('s1'); await q(`select set_default_guest_limit(0)`);
+const g0 = (await q(`select create_sail('No guests', now() + interval '7 days', now() + interval '7 days 2 hours') as id`)).rows[0].id;
+assertEq((await q(`select guest_limit from sails where id=$1`, [g0])).rows[0].guest_limit, 0, '#20 new sails use the captains default');
+const g3 = (await q(`select create_sail('Three guests', now() + interval '8 days', now() + interval '8 days 2 hours', null, null, null, 1, null, false, null, 3) as id`)).rows[0].id;
+assertEq((await q(`select guest_limit from sails where id=$1`, [g3])).rows[0].guest_limit, 3, '#20 a sail can override the default');
+await as('p6'); await expectErr(`select join_sail($1, $2::jsonb)`, [g0, JSON.stringify([{ name: 'x' }])], '#20 no guests when the limit is 0');
+
+// #21 email choices: p7 only wants seat emails
+await as('p7');
+await q(`select update_my_profile('Pat', null, false, true, false, false)`);
+const mail = async (kind) => (await q(`select count(*)::int c from notifications where user_id=$1 and kind=$2`, [ids.p7, kind])).rows[0].c;
+const before21 = { n: await mail('new_sail'), c: await mail('chat'), a: await mail('announcement'), m: await mail('my_seat') };
+await as('s1');
+const s21 = (await q(`select create_sail('Email test', now() + interval '9 days', now() + interval '9 days 2 hours') as id`)).rows[0].id;
+await q(`select post_message(null, 'Hello everyone')`);
+await as('p7'); await q(`select join_sail($1, '[]'::jsonb)`, [s21]);
+await as('s1'); await q(`select post_message($1, 'See you at the dock')`, [s21]);
+await q(`select cancel_sail($1)`, [s21]);
+assertEq({ n: await mail('new_sail'), c: await mail('chat'), a: await mail('announcement') }, { n: before21.n, c: before21.c, a: before21.a }, '#21 no new-sail, chat or announcement email when turned off');
+assertEq(await mail('my_seat') > before21.m, true, '#21 seat email still sent');
+assertEq((await q(`select count(*)::int c from notifications where kind not in ('new_sail','my_seat','chat','announcement','account')`)).rows[0].c, 0, '#21 every email has a kind');
+
+// #23 event descriptions
+await as('s1');
+const fw = (await q(`select id from event_types where name='Fireworks'`)).rows[0].id;
+await q(`select update_event_type($1, null, 'Watch the Navy Pier show from the water')`, [fw]);
+assertEq((await q(`select name, description from event_types where id=$1`, [fw])).rows[0], { name: 'Fireworks', description: 'Watch the Navy Pier show from the water' }, '#23 description saved, name kept');
+await q(`select create_sail('Desc test', now() + interval '10 days', now() + interval '10 days 2 hours', 'Fireworks')`);
+assertEq((await q(`select count(*)::int c from notifications where subject like 'New sail: Fireworks%' and body like '%Navy Pier show%'`)).rows[0].c > 0, true, '#23 new-sail email includes the description');
+const rg = (await q(`select add_event_type('Regatta', 'Racing day') as id`)).rows[0].id;
+await q(`select update_event_type($1, 'Regatta Day', 'Racing day')`, [rg]);
+assertEq((await q(`select description from event_types where name='Regatta Day'`)).rows[0].description, 'Racing day', '#23 renaming keeps the description');
+
+// #25 forecasts keep the low end of the wave range
+await q(`insert into forecasts (sail_id, wave_min_ft, wave_ft, verdict) values ($1, 1, 3, 'good sailing') on conflict (sail_id) do update set wave_min_ft = 1, wave_ft = 3`, [g]);
+assertEq((await q(`select wave_min_ft::int a, wave_ft::int b from forecasts where sail_id=$1`, [g])).rows[0], { a: 1, b: 3 }, '#25 wave range stored');
 
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

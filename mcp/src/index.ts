@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // MCP server for managing Sailing Signup from Claude or another agent.
 // Runs locally over stdio with the Supabase service-role key, acting as one captain.
-// (In the database, captains have role = 'sailor'.)
 //
-// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SAILOR_EMAIL (the captain this server acts as)
+// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CAPTAIN_EMAIL (the captain this server acts as;
+//      SAILOR_EMAIL is still accepted from older configs)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -11,17 +11,17 @@ import { z } from 'zod';
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const sailorEmail = process.env.SAILOR_EMAIL;
-if (!url || !key || !sailorEmail) {
-  console.error('Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SAILOR_EMAIL');
+const captainEmail = process.env.CAPTAIN_EMAIL ?? process.env.SAILOR_EMAIL;
+if (!url || !key || !captainEmail) {
+  console.error('Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and CAPTAIN_EMAIL');
   process.exit(1);
 }
 
 const admin = createClient(url, key, { auth: { persistSession: false } });
 const { data: actor, error: actorErr } = await admin.from('profiles')
-  .select('id, full_name, role, status').ilike('email', sailorEmail).maybeSingle();
-if (actorErr || !actor || actor.role !== 'sailor' || actor.status !== 'approved') {
-  console.error(`SAILOR_EMAIL ${sailorEmail} must be an approved captain in the app`);
+  .select('id, full_name, role, status').ilike('email', captainEmail).maybeSingle();
+if (actorErr || !actor || actor.role !== 'captain' || actor.status !== 'approved') {
+  console.error(`CAPTAIN_EMAIL ${captainEmail} must be an approved captain in the app`);
   process.exit(1);
 }
 // Every write is attributed to this captain via the x-acting-user header.
@@ -35,7 +35,10 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', {
   timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 });
 
-type Profile = { id: string; email: string; full_name: string; role: string; status: string; phone: string | null };
+type Profile = {
+  id: string; email: string; full_name: string; role: string; status: string; phone: string | null;
+  notify_new_sails: boolean; notify_my_seat: boolean; notify_chat: boolean; notify_announcements: boolean;
+};
 
 const ok = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: (e as Error).message ?? String(e) }] });
@@ -48,7 +51,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function people(): Promise<Profile[]> {
-  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone');
+  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone, notify_new_sails, notify_my_seat, notify_chat, notify_announcements');
   if (error) throw error;
   return data as Profile[];
 }
@@ -64,17 +67,21 @@ async function findPerson(query: string): Promise<Profile> {
   throw new Error(`"${query}" matches several people: ${matches.map((p) => `${p.full_name || '?'} <${p.email}>`).join(', ')}`);
 }
 
+/** A member's signup, or a guest's (matched by guest name) on one sail. */
 async function signupFor(sailId: string, person: string) {
+  const { data: guests } = await admin.from('signups').select('id, status, guest_name')
+    .eq('sail_id', sailId).ilike('guest_name', person.trim());
+  if (guests?.length === 1) return { label: guests[0].guest_name as string, guest: true, signup: guests[0] as { id: string; status: string } };
   const p = await findPerson(person);
   const { data } = await admin.from('signups').select('id, status').eq('sail_id', sailId).eq('user_id', p.id).maybeSingle();
   if (!data) throw new Error(`${p.full_name || p.email} isn't signed up for that sail`);
-  return { person: p, signup: data as { id: string; status: string } };
+  return { label: p.full_name || p.email, guest: false, signup: data as { id: string; status: string } };
 }
 
 async function sailDetail(sailId: string) {
-  const [sail, crew, signups, items, msgs, fc, all, opts, prefs] = await Promise.all([
+  const [sail, crew, signups, items, msgs, fc, all, opts, prefs, notes, events] = await Promise.all([
     admin.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
-    admin.from('sail_sailors').select('sailor_id').eq('sail_id', sailId),
+    admin.from('sail_captains').select('captain_id').eq('sail_id', sailId),
     admin.from('signups').select('*').eq('sail_id', sailId).order('position'),
     admin.from('bring_items').select('*').eq('sail_id', sailId),
     admin.from('announcements').select('*').eq('sail_id', sailId).order('created_at'),
@@ -82,22 +89,29 @@ async function sailDetail(sailId: string) {
     people(),
     admin.from('preference_options').select('id, label'),
     admin.from('profile_preferences').select('user_id, option_id'),
+    admin.from('guest_details').select('signup_id, notes'),
+    admin.from('event_types').select('name, description'),
   ]);
   if (!sail.data) throw new Error('Sail not found');
   const optLabel = new Map((opts.data ?? []).map((o) => [o.id, o.label]));
   const prefsOf = (id: string) => (prefs.data ?? []).filter((p) => p.user_id === id).map((p) => optLabel.get(p.option_id)).filter(Boolean);
   const name = (id: string | null) => all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || null;
   const s = sail.data;
-  const g = (signups.data ?? []) as { user_id: string; status: string; added_by: string | null }[];
+  const g = (signups.data ?? []) as { id: string; user_id: string | null; host_user_id: string | null; guest_name: string | null; status: string; added_by: string | null; confirmed_at: string | null }[];
+  const noteOf = (id: string) => (notes.data ?? []).find((n) => n.signup_id === id)?.notes ?? undefined;
+  const person = (x: (typeof g)[number]) => x.guest_name
+    ? { name: x.guest_name, guest_of: name(x.host_user_id), notes: noteOf(x.id) }
+    : { name: name(x.user_id), preferences: prefsOf(x.user_id!), invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined };
   return {
     id: s.id, title: s.title, when: `${when(s.starts_at)} – ${when(s.ends_at)}`,
     starts_at: s.starts_at, ends_at: s.ends_at, status: s.status, event_tag: s.event_tag,
-    details: s.details, bring_note: s.bring_note,
-    seats: { max_aboard: 12, captains: s.sailor_count, held: s.held_seats, passenger_capacity: s.passenger_capacity,
+    event_description: (events.data ?? []).find((e) => e.name === s.event_tag)?.description ?? null,
+    details: s.details, bring_note: s.bring_note, guest_limit: s.guest_limit,
+    seats: { max_aboard: 12, captains: s.captain_count, held: s.held_seats, passenger_capacity: s.passenger_capacity,
       confirmed: s.confirmed_count, open: Math.max(0, s.passenger_capacity - s.confirmed_count), waitlist: s.waitlist_count },
-    captains: (crew.data ?? []).map((r) => name(r.sailor_id)),
-    passengers: g.filter((x) => x.status === 'confirmed').map((x) => ({ name: name(x.user_id), preferences: prefsOf(x.user_id), invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined })),
-    waitlist: g.filter((x) => x.status === 'waitlist').map((x) => name(x.user_id)),
+    captains: (crew.data ?? []).map((r) => name(r.captain_id)),
+    passengers: g.filter((x) => x.status === 'confirmed').map((x) => ({ ...person(x), confirmed: x.confirmed_at ? when(x.confirmed_at) : undefined })),
+    waitlist: g.filter((x) => x.status === 'waitlist').map(person),
     bring_items: (items.data ?? []).map((i) => ({ item: i.label, claimed_by: name(i.claimed_by) })),
     messages: (msgs.data ?? []).map((m) => ({ id: m.id, from: name(m.author_id), at: when(m.created_at), body: m.body, edited: Boolean(m.edited_at) })),
     weather: fc.data ?? 'Forecast appears about 7 days out',
@@ -106,7 +120,7 @@ async function sailDetail(sailId: string) {
 
 const server = new McpServer({ name: 'sailing-signup', version: '0.1.0' });
 const sailId = z.string().uuid().describe('Sail id (from list_sails)');
-const person = z.string().describe('Email or name of the person');
+const person = z.string().describe('Email or name of the person (or a guest’s name, for seat moves)');
 
 server.registerTool('list_sails', {
   description: 'List sails with seat counts and weather verdicts. Defaults to upcoming sails.',
@@ -142,16 +156,18 @@ server.registerTool('create_sail', {
     notify: z.boolean().default(true).describe('Email members about the new sail'),
     held_seats: z.number().int().min(0).max(12).default(1),
     captains: z.array(z.string()).optional().describe('Emails or names of captains aboard; omit for all captains'),
+    guest_limit: z.number().int().min(0).max(10).optional().describe('Guests each passenger can bring; omit for the captains\' default'),
   },
 }, wrap(async (a) => {
   const start = new Date(a.starts_at);
   if (Number.isNaN(start.getTime())) throw new Error('starts_at is not a valid date');
-  const sailorIds = a.captains ? await Promise.all(a.captains.map(async (s) => (await findPerson(s)).id)) : null;
+  const captainIds = a.captains ? await Promise.all(a.captains.map(async (s) => (await findPerson(s)).id)) : null;
   const id = await rpc('create_sail', {
     p_title: a.title, p_starts_at: start.toISOString(),
     p_ends_at: new Date(start.getTime() + a.hours * 3600_000).toISOString(),
     p_event_tag: a.event_tag ?? null, p_details: a.details ?? null, p_bring_note: null,
-    p_held_seats: a.held_seats, p_sailor_ids: sailorIds, p_notify: a.notify, p_bring_items: a.bring_items ?? [],
+    p_held_seats: a.held_seats, p_captain_ids: captainIds, p_notify: a.notify, p_bring_items: a.bring_items ?? [],
+    p_guest_limit: a.guest_limit ?? null,
   });
   return sailDetail(id as string);
 }));
@@ -161,6 +177,7 @@ server.registerTool('update_sail', {
   inputSchema: {
     sail_id: sailId, title: z.string().optional(), starts_at: z.string().optional(), ends_at: z.string().optional(),
     event_tag: z.string().optional().describe('Empty string clears it'), details: z.string().optional(),
+    guest_limit: z.number().int().min(0).max(10).optional(),
   },
 }, wrap(async (a) => {
   const { data: s, error } = await admin.from('sails').select('*').eq('id', a.sail_id).single();
@@ -170,6 +187,7 @@ server.registerTool('update_sail', {
     p_starts_at: a.starts_at ? new Date(a.starts_at).toISOString() : s.starts_at,
     p_ends_at: a.ends_at ? new Date(a.ends_at).toISOString() : s.ends_at,
     p_event_tag: a.event_tag ?? s.event_tag, p_details: a.details ?? s.details, p_bring_note: s.bring_note,
+    p_guest_limit: a.guest_limit ?? null,
   });
   return sailDetail(a.sail_id);
 }));
@@ -183,7 +201,7 @@ server.registerTool('set_captain_aboard', {
   inputSchema: { sail_id: sailId, captain: person, aboard: z.boolean() },
 }, wrap(async ({ sail_id, captain, aboard }) => {
   const p = await findPerson(captain);
-  await rpc('set_sailor_aboard', { p_sail: sail_id, p_sailor: p.id, p_aboard: aboard });
+  await rpc('set_captain_aboard', { p_sail: sail_id, p_captain: p.id, p_aboard: aboard });
   return sailDetail(sail_id);
 }));
 
@@ -204,30 +222,30 @@ server.registerTool('fill_hold', {
   return sailDetail(sail_id);
 }));
 
-server.registerTool('promote', {
+server.registerTool('move_to_boat', {
   description: 'Move someone from the waitlist onto the boat (needs an open seat).',
   inputSchema: { sail_id: sailId, person },
 }, wrap(async ({ sail_id, person: who }) => {
   const { signup } = await signupFor(sail_id, who);
-  await rpc('promote', { p_signup: signup.id });
+  await rpc('move_to_boat', { p_signup: signup.id });
   return sailDetail(sail_id);
 }));
 
-server.registerTool('demote', {
+server.registerTool('move_to_waitlist', {
   description: 'Move a passenger to the front of the waitlist; their seat becomes a held seat.',
   inputSchema: { sail_id: sailId, person },
 }, wrap(async ({ sail_id, person: who }) => {
   const { signup } = await signupFor(sail_id, who);
-  await rpc('demote', { p_signup: signup.id });
+  await rpc('move_to_waitlist', { p_signup: signup.id });
   return sailDetail(sail_id);
 }));
 
 server.registerTool('remove_passenger', {
-  description: 'Remove someone from a sail (boat or waitlist). Their seat goes to the waitlist.',
-  inputSchema: { sail_id: sailId, person },
+  description: 'Remove a passenger or guest from a sail (boat or waitlist). Removing a member also removes their guests. Seats go to the waitlist.',
+  inputSchema: { sail_id: sailId, person: person.describe('Member email or name, or a guest’s name') },
 }, wrap(async ({ sail_id, person: who }) => {
-  const { signup } = await signupFor(sail_id, who);
-  await rpc('remove_signup', { p_signup: signup.id });
+  const { signup, guest } = await signupFor(sail_id, who);
+  await rpc(guest ? 'remove_guest' : 'remove_signup', { p_signup: signup.id });
   return sailDetail(sail_id);
 }));
 
@@ -249,7 +267,10 @@ server.registerTool('list_accounts', {
   inputSchema: { status: z.enum(['pending', 'approved', 'rejected']).optional() },
 }, wrap(async ({ status }) => (await people())
   .filter((p) => !status || p.status === status)
-  .map((p) => ({ name: p.full_name, email: p.email, phone: p.phone, role: p.role === 'sailor' ? 'captain' : 'passenger', status: p.status }))));
+  .map((p) => ({
+    name: p.full_name, email: p.email, phone: p.phone, role: p.role, status: p.status,
+    emails: { new_sails: p.notify_new_sails, my_seat: p.notify_my_seat, chat: p.notify_chat, announcements: p.notify_announcements },
+  }))));
 
 server.registerTool('set_account_status', {
   description: 'Approve, decline or reset an account.',
@@ -265,7 +286,7 @@ server.registerTool('set_role', {
   inputSchema: { person, role: z.enum(['captain', 'passenger']) },
 }, wrap(async ({ person: who, role }) => {
   const p = await findPerson(who);
-  await rpc('set_role', { p_user: p.id, p_role: role === 'captain' ? 'sailor' : 'passenger' });
+  await rpc('set_role', { p_user: p.id, p_role: role });
   return `${p.full_name || p.email} is now a ${role}.`;
 }));
 

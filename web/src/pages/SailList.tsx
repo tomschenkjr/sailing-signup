@@ -7,18 +7,19 @@ import type { Forecast, Sail, Signup } from '../lib/types';
 import { ErrorNote, useLoader, WeatherBadge } from '../components';
 
 export default function SailList() {
-  const { profile, isSailor } = useSession();
+  const { profile, isCaptain } = useSession();
   const [showPast, setShowPast] = useState(false);
 
   const { data, error, setError } = useLoader(async () => {
     const now = new Date().toISOString();
     let q = supabase.from('sail_summary').select('*').order('starts_at', { ascending: !showPast });
     q = showPast ? q.lt('ends_at', now).limit(30) : q.gte('ends_at', now);
-    const [sails, mine, crew, fc] = await Promise.all([
+    const [sails, mine, crew, fc, ev] = await Promise.all([
       q,
       supabase.from('signups').select('*').eq('user_id', profile!.id),
-      supabase.from('sail_sailors').select('sail_id').eq('sailor_id', profile!.id),
+      supabase.from('sail_captains').select('sail_id').eq('captain_id', profile!.id),
       supabase.from('forecasts').select('*'),
+      supabase.from('event_types').select('name, description'),
     ]);
     if (sails.error) throw sails.error;
     return {
@@ -26,6 +27,7 @@ export default function SailList() {
       mine: new Map(((mine.data ?? []) as Signup[]).map((s) => [s.sail_id, s])),
       crewing: new Set((crew.data ?? []).map((r: { sail_id: string }) => r.sail_id)),
       forecasts: new Map(((fc.data ?? []) as Forecast[]).map((f) => [f.sail_id, f])),
+      eventInfo: new Map((ev.data ?? []).map((e: { name: string; description: string | null }) => [e.name, e.description])),
     };
   }, [profile?.id, showPast]);
 
@@ -33,7 +35,7 @@ export default function SailList() {
     <div className="stack">
       <div className="page-head">
         <h2>{showPast ? 'Past sails' : 'Upcoming sails'}</h2>
-        {isSailor && <button className="primary" onClick={() => navigate('/new')}>+ Add sail</button>}
+        {isCaptain && <button className="primary" onClick={() => navigate('/new')}>+ Add sail</button>}
       </div>
       <ErrorNote error={error} onClose={() => setError(null)} />
 
@@ -59,6 +61,7 @@ export default function SailList() {
                 {s.event_tag && <span className="badge event">{s.event_tag}</span>}
                 {cancelled && <span className="badge warn">Cancelled</span>}
               </div>
+              {s.event_tag && data.eventInfo.get(s.event_tag) && <div className="small event-desc">{data.eventInfo.get(s.event_tag)}</div>}
               <div className="muted small">{fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}</div>
               <div className="row wrap gap-s small">
                 {!cancelled && <span>{open > 0 ? `${open} of ${s.passenger_capacity} seats open` : `Full · ${s.waitlist_count} waiting`}</span>}

@@ -12,7 +12,7 @@ export default function Pending() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await rpc('update_my_profile', { p_full_name: name, p_phone: phone, p_notify_email: true });
+      await rpc('update_my_profile', { p_full_name: name, p_phone: phone });
       await reloadProfile();
       setSaved(true);
     } catch (err) { setError((err as Error).message); }

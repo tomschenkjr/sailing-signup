@@ -17,19 +17,30 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 - Passenger seats = **12 − captains attending − held seats**. Typical sail: 4 captains, 1 hold → **7 passenger seats**.
 - First come, first served. When a seat opens (someone leaves, a captain drops off, a hold is released) the **first person on the waitlist moves up automatically** and gets an email.
 - **Holds** are seats captains keep back for guests. A captain can add a hold (if a seat is open), **give a hold to a specific person**, or **release it to the waitlist**.
-- **Demote** moves a passenger to the front of the waitlist and turns their seat into a hold, so a captain can give it to someone specific (or release it back).
+- **Move to waitlist** moves a passenger to the front of the waitlist and turns their seat into a hold, so a captain can give it to someone specific (or release it back).
 - Captains can remove themselves or another captain from a sail; the freed seat goes to the waitlist.
 - New accounts wait for a captain to approve them. Any approved member can be made a captain.
 
-(In the database, captains have `role = 'sailor'`; the app and emails say "captain".)
+## Guests
 
-## Captains' Admin tab
+- Passengers can bring guests when they sign up, or add them later under **Your guests**. Captains set the default number per passenger (2 to start) in the Captains tab, and can change it on each sail.
+- Guests take passenger seats. If a group doesn't fit, whoever fits gets a seat and the rest go on the waitlist; they move up the same way as everyone else, and the host gets the email.
+- Leaving a sail takes your guests with you. Guest notes (e.g. dietary) are seen only by the host and captains.
+
+## Captains tab
 
 - Approve or decline new accounts; make someone a captain or passenger.
-- Edit the **special events** list (Boatmakase, Fireworks, …) used to tag sails. Renaming relabels existing sails.
+- Set the default number of guests per passenger.
+- Edit the **special events** list (Boatmakase, Fireworks, …) used to tag sails, each with a short description shown on the sail and in the new-sail email. Renaming relabels existing sails.
 - Edit the **passenger preference** options. Passengers pick theirs on Profile; only captains see them, next to names on each sail with a "heads up" summary.
 - When posting a sail, choose whether to email members, and type **what to bring** as chips; passengers tap a chip to claim it.
 - Authors can edit their announcements and messages; captains can delete any.
+- Move people between the boat and the waitlist (**Move to boat** / **Move to waitlist**). Held seats are shown only to captains.
+
+## Emails and FAQ
+
+- Members choose which emails they get on their Profile: new sails, their seat (waitlist, invites, cancellations, time changes), boat chat, and announcements.
+- The **FAQ** tab covers the boat, getting to the dock, what to wear and bring, and each special event. Its text lives in `web/src/lib/faq.ts`; replace the `[bracketed]` placeholders with your details. Each sail's **Plan your day** section pulls from it, adjusted for the time of day, the weather and the event.
 
 ## Weather
 
@@ -94,10 +105,10 @@ Both re-run on their own when you push changes.
 Open the site and sign in once (you'll see "Waiting for approval"). Then in Supabase **SQL Editor**:
 
 ```sql
-update profiles set role = 'sailor', status = 'approved' where email = 'you@example.com';
+update profiles set role = 'captain', status = 'approved' where email = 'you@example.com';
 ```
 
-Approve the other captains in the app's **Admin** tab and tap **Make captain**.
+Approve the other captains in the app's **Captains** tab and tap **Make captain**.
 
 ### Local development
 
@@ -108,7 +119,7 @@ npm install && npm run dev
 
 ## MCP server (manage from Claude)
 
-The MCP server runs on your computer and acts as one captain using the service-role key, so keep it local and never commit the key.
+The MCP server runs on your computer and acts as one captain (`CAPTAIN_EMAIL`) using the service-role key, so keep it local and never commit the key.
 
 ```sh
 cd mcp && npm install && npm run build
@@ -125,18 +136,18 @@ Add to Claude Desktop's `claude_desktop_config.json` (or `claude mcp add` in Cla
       "env": {
         "SUPABASE_URL": "https://YOUR-PROJECT-REF.supabase.co",
         "SUPABASE_SERVICE_ROLE_KEY": "service-role-key",
-        "SAILOR_EMAIL": "you@example.com"
+        "CAPTAIN_EMAIL": "you@example.com"
       }
     }
   }
 }
 ```
 
-Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_hold`, `release_hold`, `fill_hold`, `promote`, `demote`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
+Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_hold`, `release_hold`, `fill_hold`, `move_to_boat`, `move_to_waitlist`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
 
 ## Tests
 
 ```sh
 cd tests/db && npm install && npm test     # seat math, waitlist, holds, 12-person cap, permissions, notifications
-node tests/weather/verdict.test.mjs        # forecast parsing + weather labels
+node tests/weather/verdict.test.mjs        # forecast parsing, weather labels, wave ranges
 ```

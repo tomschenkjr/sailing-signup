@@ -141,3 +141,21 @@ button.chip:disabled { cursor: default; opacity: 1; }
 .chip-label { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .chip-label:disabled { cursor: default; opacity: 1; }
 label.check.card { flex-direction: row; }
+
+/* v0.3.0 */
+.notice { background: var(--good-bg); color: var(--good); padding: .7rem 1rem; border-radius: 10px; gap: 1rem; }
+.event-desc { color: var(--event); }
+.faq { margin: 0; display: flex; flex-direction: column; gap: .8rem; }
+.faq dt { font-weight: 600; }
+.faq dd { margin: .2rem 0 0; color: var(--ink); line-height: 1.45; }
+.faq-event { padding: .6rem 0; border-top: 1px solid var(--line); }
+.faq-event:first-of-type { border-top: 0; }
+.faq-event ul, .plan ul { margin: .3rem 0 0; padding-left: 1.2rem; line-height: 1.45; }
+.plan h4 { margin-top: .2rem; }
+a.chip { text-decoration: none; }
+.guest-draft { display: flex; flex-direction: column; gap: .4rem; padding: .6rem; border: 1px solid var(--line); border-radius: 10px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; }
+.toggle-row { padding: .35rem 0; align-items: flex-start; }
+.toggle-row input { margin-top: .2rem; }
+.small-btn { white-space: nowrap; }
+ol.list li.muted { list-style: none; }

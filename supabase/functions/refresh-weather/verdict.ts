@@ -111,6 +111,13 @@ export function verdictFor(windMin: number | null, windMax: number | null, waveM
 const minOf = (a: (number | null)[]) => { const v = a.filter((x): x is number => x !== null); return v.length ? Math.min(...v) : null; };
 const maxOf = (a: (number | null)[]) => { const v = a.filter((x): x is number => x !== null); return v.length ? Math.max(...v) : null; };
 
+/** "1–3 ft", "2 ft", "up to 2 ft" (low end unknown or zero), or null. */
+export function wavesText(min: number | null, max: number | null) {
+  if (max === null) return null;
+  if (min === null || min === 0) return `up to ${max} ft`;
+  return min === max ? `${max} ft` : `${min}–${max} ft`;
+}
+
 /** Build the forecast row for one sail window. */
 export function forecastFor(
   window: { start: number; end: number },
@@ -122,6 +129,7 @@ export function forecastFor(
   const windMin = minOf(overlap.map((p) => p.windMin));
   const windMax = maxOf(overlap.map((p) => p.windMax));
   const waveMax = maxOf(overlap.map((p) => p.waveMax));
+  const waveMin = minOf(overlap.map((p) => p.waveMin));
   const { flags, verdict } = overlap.length ? verdictFor(windMin, windMax, waveMax) : { flags: [], verdict: 'conditions unavailable' };
 
   const hours = (hourly?.hours ?? []).filter((h) => {
@@ -137,8 +145,9 @@ export function forecastFor(
     wind_kt: windMax,
     gust_kt: maxOf(overlap.map((p) => p.gust)),
     wave_ft: waveMax,
+    wave_min_ft: waveMin,
     wind_text: windMin !== null && windMax !== null ? (windMin === windMax ? `${windMax} kt` : `${windMin}–${windMax} kt`) : null,
-    waves_text: waveMax !== null ? `up to ${waveMax} ft` : null,
+    waves_text: wavesText(waveMin, waveMax),
     short_forecast: [sky, rain ? `${rain}% chance of rain` : null].filter(Boolean).join(', ') || null,
     alerts: alerts.length ? alerts.join('; ') : null,
     risk_level: null,

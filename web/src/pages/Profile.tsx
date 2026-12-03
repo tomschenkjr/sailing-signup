@@ -7,7 +7,12 @@ export default function ProfilePage() {
   const { profile, reloadProfile } = useSession();
   const [name, setName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
-  const [notify, setNotify] = useState(profile?.notify_email ?? true);
+  const [notify, setNotify] = useState({
+    new_sails: profile?.notify_new_sails ?? true,
+    my_seat: profile?.notify_my_seat ?? true,
+    chat: profile?.notify_chat ?? true,
+    announcements: profile?.notify_announcements ?? true,
+  });
   const [options, setOptions] = useState<PreferenceOption[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<string | null>(null);
@@ -33,7 +38,11 @@ export default function ProfilePage() {
     e.preventDefault();
     setBusy(true);
     try {
-      await rpc('update_my_profile', { p_full_name: name, p_phone: phone, p_notify_email: notify });
+      await rpc('update_my_profile', {
+        p_full_name: name, p_phone: phone,
+        p_notify_new_sails: notify.new_sails, p_notify_my_seat: notify.my_seat,
+        p_notify_chat: notify.chat, p_notify_announcements: notify.announcements,
+      });
       await rpc('set_my_preferences', { p_option_ids: [...picked] });
       await reloadProfile();
       setMsg('Saved ✓');
@@ -44,7 +53,7 @@ export default function ProfilePage() {
     <div className="stack">
       <h2>Profile</h2>
       <form className="card stack" onSubmit={save}>
-        <p className="muted small">{profile?.email} · {profile?.role === 'sailor' ? 'Captain' : 'Passenger'}</p>
+        <p className="muted small">{profile?.email} · {profile?.role === 'captain' ? 'Captain' : 'Passenger'}</p>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
         <label>Mobile<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="For day-of coordination" /></label>
 
@@ -61,8 +70,20 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <label className="check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          Email me about new sails, seat changes and messages</label>
+        <fieldset className="stack-s plain">
+          <legend className="label">Email me about</legend>
+          {([
+            ['new_sails', 'New sails', 'When captains post a date'],
+            ['my_seat', 'My seat', 'Off the waitlist, invites, cancellations, time changes'],
+            ['chat', 'Boat chat', 'Messages on sails I’m on'],
+            ['announcements', 'Announcements', 'News from the captains to everyone'],
+          ] as const).map(([key, title, hint]) => (
+            <label key={key} className="check toggle-row">
+              <input type="checkbox" checked={notify[key]} onChange={(e) => setNotify({ ...notify, [key]: e.target.checked })} />
+              <span><strong>{title}</strong><span className="muted small"> · {hint}</span></span>
+            </label>
+          ))}
+        </fieldset>
         <button className="primary" disabled={busy}>Save</button>
         {msg && <p className="small">{msg}</p>}
       </form>

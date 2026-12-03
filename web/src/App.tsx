@@ -8,10 +8,11 @@ import SailDetail from './pages/SailDetail';
 import SailForm from './pages/SailForm';
 import News from './pages/News';
 import ProfilePage from './pages/Profile';
-import Admin from './pages/Admin';
+import Captains from './pages/Captains';
+import Faq from './pages/Faq';
 
 export default function App() {
-  const { session, profile, loading, isSailor } = useSession();
+  const { session, profile, loading, isCaptain } = useSession();
   const route = useRoute();
 
   if (!configured) {
@@ -25,12 +26,13 @@ export default function App() {
   let page;
   const [a, b, c] = route;
   if (!a) page = <SailList />;
-  else if (a === 'sail' && b && c === 'edit' && isSailor) page = <SailForm sailId={b} />;
+  else if (a === 'sail' && b && c === 'edit' && isCaptain) page = <SailForm sailId={b} />;
   else if (a === 'sail' && b) page = <SailDetail sailId={b} />;
-  else if (a === 'new' && isSailor) page = <SailForm />;
+  else if (a === 'new' && isCaptain) page = <SailForm />;
   else if (a === 'news') page = <News />;
   else if (a === 'profile') page = <ProfilePage />;
-  else if (a === 'admin' && isSailor) page = <Admin />;
+  else if (a === 'faq') page = <Faq />;
+  else if ((a === 'captains' || a === 'admin') && isCaptain) page = <Captains />;
   else page = <SailList />;
 
   const tab = (path: string, label: string, icon: string, active: boolean) => (
@@ -48,7 +50,8 @@ export default function App() {
       <nav className="tabs">
         {tab('/', 'Sails', '🗓️', !a || a === 'sail' || a === 'new')}
         {tab('/news', 'News', '📣', a === 'news')}
-        {isSailor && tab('/admin', 'Admin', '⚓', a === 'admin')}
+        {tab('/faq', 'FAQ', '❓', a === 'faq')}
+        {isCaptain && tab('/captains', 'Captains', '⚓', a === 'captains' || a === 'admin')}
         {tab('/profile', 'Profile', '👤', a === 'profile')}
       </nav>
     </div>
