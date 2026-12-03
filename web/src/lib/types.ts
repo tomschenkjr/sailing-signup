@@ -105,3 +105,27 @@ export interface ProfilePreference {
   user_id: string;
   option_id: string;
 }
+
+export type MusicService = 'tidal' | 'spotify' | 'apple_music' | 'other';
+
+export interface ProfileMusic {
+  user_id: string;
+  genres: string[];
+  artists: string[];
+  songs: string[];
+  service: MusicService | null;
+  service_url: string | null;
+  updated_at: string;
+}
+
+export interface MusicCount { name: string; count: number }
+
+/** What the people aboard a sail like (sail_music RPC). */
+export interface SailMusic {
+  aboard: number;
+  shared: number;
+  genres: MusicCount[];
+  artists: MusicCount[];
+  songs: MusicCount[];
+  services: Partial<Record<MusicService, number>>;
+}

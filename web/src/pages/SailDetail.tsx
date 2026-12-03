@@ -4,7 +4,7 @@ import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
 import { displayName, fmtDay, fmtRange } from '../lib/format';
 import type {
-  Announcement, BringItem, Forecast, GuestDetail, Member, PreferenceOption, ProfilePreference, Sail, Signup,
+  Announcement, BringItem, Forecast, GuestDetail, Member, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
 } from '../lib/types';
 import { ChipInput, ErrorNote, MessageItem, Section, useLoader, WeatherPanel } from '../components';
 import { PlanYourDay } from '../plan';
@@ -25,7 +25,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const [guestDraft, setGuestDraft] = useState<GuestDraft>({ name: '', notes: '' });
 
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events] = await Promise.all([
+    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music] = await Promise.all([
       supabase.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
       supabase.from('sail_captains').select('captain_id').eq('sail_id', sailId),
       supabase.from('signups').select('*').eq('sail_id', sailId).order('position'),
@@ -37,6 +37,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       supabase.from('profile_preferences').select('user_id, option_id'),   // captains see all; others only their own
       supabase.from('guest_details').select('signup_id, notes'),           // captains see all; hosts their own
       supabase.from('event_types').select('name, description'),
+      supabase.rpc('sail_music', { p_sail: sailId }),                      // errors for people not on the sail
     ]);
     if (sail.error) throw sail.error;
     const optLabel = new Map(((opts.data ?? []) as PreferenceOption[]).map((o) => [o.id, o.label]));
@@ -57,6 +58,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       forecast: fc.data as Forecast | null,
       prefsByUser,
       guestNotes: new Map(((notes.data ?? []) as GuestDetail[]).map((g) => [g.signup_id, g.notes])),
+      music: music.error ? null : (music.data as SailMusic),
       eventDescription: s?.event_tag
         ? ((events.data ?? []) as { name: string; description: string | null }[]).find((e) => e.name === s.event_tag)?.description ?? null
         : null,
@@ -380,6 +382,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </ol>
       </Section>
 
+      {data.music && !cancelled && <MusicAboard music={data.music} />}
+
       <Section title="Messages">
         {data.msgs.length === 0 && <p className="muted small">No messages yet.</p>}
         <ul className="messages">
@@ -416,5 +420,27 @@ function AddGuest({ busy, onAdd }: { busy: boolean; onAdd: (name: string, notes:
       <input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for the captains (optional)" aria-label="Notes for the captains" />
       <button className="secondary" disabled={busy || !n.trim()}>Add guest</button>
     </form>
+  );
+}
+
+const SERVICE_NAMES: Record<string, string> = { tidal: 'Tidal', spotify: 'Spotify', apple_music: 'Apple Music', other: 'Other' };
+
+function MusicAboard({ music }: { music: SailMusic }) {
+  const top = (list: MusicCount[], n: number) => list.slice(0, n).map((x) => (x.count > 1 ? `${x.name} (${x.count})` : x.name));
+  const services = Object.entries(music.services).map(([k, v]) => `${SERVICE_NAMES[k] ?? k} ${v}`).join(' · ');
+  return (
+    <Section title="Music aboard">
+      {music.shared === 0 ? (
+        <p className="muted small">Nobody aboard has added favourite music yet. <a href="#/profile">Add yours</a> to shape the playlist.</p>
+      ) : (
+        <div className="stack-s">
+          <p className="muted small m0">From {music.shared} of {music.aboard} people aboard. <a href="#/profile">Edit yours</a></p>
+          {music.genres.length > 0 && <div className="chips">{top(music.genres, 8).map((g) => <span key={g} className="chip">{g}</span>)}</div>}
+          {music.artists.length > 0 && <p className="small m0"><strong>Artists:</strong> {top(music.artists, 10).join(', ')}</p>}
+          {music.songs.length > 0 && <p className="small m0"><strong>Songs:</strong> {top(music.songs, 6).join(', ')}</p>}
+          {services && <p className="muted small m0">Listens on: {services}</p>}
+        </div>
+      )}
+    </Section>
   );
 }

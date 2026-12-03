@@ -144,6 +144,30 @@ server.registerTool('get_sail', {
   inputSchema: { sail_id: sailId },
 }, wrap(async ({ sail_id }) => sailDetail(sail_id)));
 
+server.registerTool('get_sail_music', {
+  description: 'Favourite music of the people aboard a sail (members with a seat plus the captains aboard; guests have no profile). '
+    + 'Returns genre/artist/song counts, most popular first, and each person\'s list and streaming service. Use this to build the sail\'s playlist.',
+  inputSchema: { sail_id: sailId },
+}, wrap(async ({ sail_id }) => {
+  const summary = await rpc('sail_music', { p_sail: sail_id });
+  const [crew, seats, all] = await Promise.all([
+    admin.from('sail_captains').select('captain_id').eq('sail_id', sail_id),
+    admin.from('signups').select('user_id').eq('sail_id', sail_id).eq('status', 'confirmed').not('user_id', 'is', null),
+    people(),
+  ]);
+  const ids = [...new Set([...(crew.data ?? []).map((r) => r.captain_id as string), ...(seats.data ?? []).map((r) => r.user_id as string)])];
+  const { data: music, error } = await admin.from('profile_music').select('*').in('user_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  if (error) throw new Error(error.message);
+  const name = (id: string) => all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || id;
+  return {
+    ...summary,
+    people: (music ?? []).map((m) => ({
+      name: name(m.user_id), genres: m.genres, artists: m.artists, songs: m.songs,
+      service: m.service, service_url: m.service_url,
+    })),
+  };
+}));
+
 server.registerTool('create_sail', {
   description: 'Post a new sail. By default emails every member who gets sail alerts, puts all captains aboard and holds 1 seat.',
   inputSchema: {
