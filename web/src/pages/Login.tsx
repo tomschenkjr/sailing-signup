@@ -7,6 +7,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,16 +65,26 @@ export default function Login() {
             <Button type="submit" busy={busy}>Email me a sign-in link</Button>
           </form>
         ) : (
-          <form onSubmit={verify} className="stack">
-            <p>Check <strong>{email}</strong>. Tap the link in the email, or enter the code here
-              (handy if the email opened on another device).</p>
-            <FormField label="Code">
-              {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
-                onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" />}
-            </FormField>
-            <Button type="submit" busy={busy} disabled={code.trim().length < 6}>Sign in</Button>
-            <Button variant="ghost" onClick={() => setSent(false)}>Use a different email</Button>
-          </form>
+          <div className="stack">
+            <p role="status">Check <strong>{email}</strong> for an email from Sailing Signup. Open its link to continue.</p>
+            {showCode ? (
+              <form onSubmit={verify} className="stack-s" id="sign-in-code">
+                <FormField label="Code" hint="Enter the code if your email includes one.">
+                  {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
+                    onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" />}
+                </FormField>
+                <Button type="submit" busy={busy} disabled={code.trim().length < 6}>Sign in</Button>
+              </form>
+            ) : (
+              <Button variant="ghost" disabled={busy} onClick={() => setShowCode(true)}>My email includes a code</Button>
+            )}
+            <Button variant="ghost" disabled={busy} onClick={() => {
+              setSent(false);
+              setShowCode(false);
+              setCode('');
+              setError(null);
+            }}>Use a different email</Button>
+          </div>
         )}
 
         <div className="divider"><span>or</span></div>
