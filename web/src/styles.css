@@ -240,7 +240,7 @@ ol.list li.muted { list-style: none; }
 p.warn { color: var(--warn); }
 
 /* Shared Yacht Club controls and seat states. */
-.ui-field { align-items: flex-start; }
+.ui-field { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
 .ui-switch {
   position: relative;
   display: inline-flex;

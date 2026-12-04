@@ -54,14 +54,15 @@ export function ToggleSwitch({
 export function FormField({ label, hint, children }: {
   label: string;
   hint?: string;
-  children: (control: { 'aria-describedby'?: string }) => ReactNode;
+  children: (control: { id: string; 'aria-describedby'?: string }) => ReactNode;
 }) {
-  const hintId = useId();
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <label className="ui-field">
-      {label}
-      {children({ 'aria-describedby': hint ? hintId : undefined })}
+    <div className="ui-field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, 'aria-describedby': hintId })}
       {hint && <span id={hintId} className="small muted">{hint}</span>}
-    </label>
+    </div>
   );
 }

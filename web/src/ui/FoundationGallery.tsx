@@ -55,7 +55,7 @@ export default function FoundationGallery() {
             <SeatStrip seats={sampleSeats} showLegend />
             <SeatStrip seats={sampleSeats} onDark showLegend />
           </Section>
-          <Section title="Avatars and statuses" right={<a className="link" href="#/_ui">View examples</a>}>
+          <Section title="Avatars and statuses" right={<a className="link" href="https://github.com/tomschenkjr/sailing-signup/blob/redesign/docs/design/README.md">Design reference</a>}>
             <div className="row wrap gap-s">
               <span className="row gap-s"><Avatar name="Tom" variant="captain" />Tom</span>
               <span className="row gap-s"><Avatar name="Sam" size="small" />Sam</span>
