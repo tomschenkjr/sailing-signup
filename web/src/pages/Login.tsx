@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { appUrl, supabase } from '../lib/supabase';
+import { appUrl, googleSignInAvailable, supabase } from '../lib/supabase';
 import { Button, FormField } from '../ui/controls';
 import '../styles/other.css';
 
@@ -29,8 +29,23 @@ export default function Login() {
     if (error) setError(error.message);
   };
 
-  const google = () =>
-    supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } });
+  const google = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!await googleSignInAvailable()) {
+        setError('Google sign-in is unavailable. Use the email sign-in link instead.');
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } });
+      if (error) throw error;
+    } catch {
+      setError('Could not start Google sign-in. Try again or sign in by email.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <main className="center">
@@ -62,7 +77,7 @@ export default function Login() {
         )}
 
         <div className="divider"><span>or</span></div>
-        <Button variant="secondary" className="wide" onClick={google}>Continue with Google</Button>
+        <Button variant="secondary" className="wide" disabled={busy} onClick={google}>Continue with Google</Button>
         {error && <p className="error-text" role="alert">{error}</p>}
       </div>
     </main>
