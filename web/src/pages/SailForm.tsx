@@ -4,7 +4,10 @@ import { rpc, supabase } from '../lib/supabase';
 import { navigate } from '../lib/router';
 import { toLocalInput } from '../lib/format';
 import type { BringItem, EventType, Member, Sail } from '../lib/types';
-import { ChipInput } from '../components';
+import { ChipInput, Section } from '../components';
+import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
+import { SeatStrip } from '../ui/seating';
+import '../styles/captain.css';
 
 export default function SailForm({ sailId }: { sailId?: string }) {
   const editing = Boolean(sailId);
@@ -88,82 +91,131 @@ export default function SailForm({ sailId }: { sailId?: string }) {
 
   const passengerSeats = 12 - aboard.size - held;
   const claimedRemoved = existingItems.filter((i) => i.claimed_by && !chips.includes(i.label));
-  const tagIsLegacy = tag && !events.some((ev) => ev.name === tag);
+  const eventDescription = events.find((event) => event.name === tag)?.description;
+  const announceLabel = alertCount === null ? 'Email members' : `Email ${alertCount} ${alertCount === 1 ? 'person' : 'people'}`;
+
+  const seats = [
+    ...Array.from(aboard, (id) => ({ kind: 'captain' as const, you: id === profile?.id })),
+    ...Array.from({ length: held }, () => ({ kind: 'held' as const })),
+  ];
+  const toggleCaptain = (id: string) => setAboard((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
 
   return (
-    <form className="stack" onSubmit={submit}>
-      <a href={editing ? `#/sail/${sailId}` : '#/'} className="link small">← Back</a>
-      <h2>{editing ? 'Edit sail' : 'New sail'}</h2>
-      <section className="card stack">
-        <label>Title<input value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
-        <label>Starts<input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
-        {editing
-          ? <label>Ends<input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} required /></label>
-          : <label>Length (hours)<input type="number" min={1} max={12} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>}
-        <label>Special event
-          <select value={tag} onChange={(e) => setTag(e.target.value)}>
-            <option value="">None</option>
-            {tagIsLegacy && <option value={tag}>{tag}</option>}
-            {events.map((ev) => <option key={ev.id} value={ev.name}>{ev.name}</option>)}
-          </select>
-        </label>
-        {tag && events.find((ev) => ev.name === tag)?.description && (
-          <p className="small event-desc m0">{events.find((ev) => ev.name === tag)?.description}</p>
-        )}
-        <p className="muted small m0">Captains can change this list in the Captains menu.</p>
-        <label>Details<textarea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Meeting spot, plan for the day…" /></label>
-        <div className="stack-s">
-          <span className="label">What to bring</span>
-          <ChipInput chips={chips} onChange={setChips} placeholder="Type an item and press Enter, e.g. Rosé" />
-          <p className="muted small m0">Passengers can tap an item to say they’ll bring it.</p>
+    <form className="stack captain-screen captain-edit-form" onSubmit={submit}>
+      <header className="captain-page-heading">
+        <h1>{editing ? 'Edit sail' : 'New sail'}</h1>
+        <a href={editing ? `#/sail/${sailId}` : '#/'} className="link captain-back">Cancel</a>
+      </header>
+
+      <Section title="Sail details">
+        <FormField label="Title">
+          {(control) => <input {...control} value={title} onChange={(event) => setTitle(event.target.value)} required />}
+        </FormField>
+        <div className="captain-date-fields">
+          <FormField label="Starts">
+            {(control) => <input {...control} type="datetime-local" value={start} onChange={(event) => setStart(event.target.value)} required />}
+          </FormField>
+          {editing ? (
+            <FormField label="Ends">
+              {(control) => <input {...control} type="datetime-local" value={end} onChange={(event) => setEnd(event.target.value)} required />}
+            </FormField>
+          ) : (
+            <FormField label="Length (hours)">
+              {(control) => <input {...control} type="number" min={1} max={12} step={0.5} value={hours} onChange={(event) => setHours(Number(event.target.value))} />}
+            </FormField>
+          )}
+        </div>
+      </Section>
+
+      <Section title="Special event" right={<a className="link captain-back" href="#/captains">Edit event list</a>}>
+        <div className="chips" role="group" aria-label="Special event">
+          <ToggleChip selected={!tag} onClick={() => setTag('')}>None</ToggleChip>
+          {tag && !events.some((event) => event.name === tag) && <ToggleChip selected disabled>{tag}</ToggleChip>}
+          {events.map((event) => (
+            <ToggleChip key={event.id} selected={tag === event.name} onClick={() => setTag(event.name)}>{event.name}</ToggleChip>
+          ))}
+        </div>
+        {eventDescription && <p className="captain-event-description m0">{eventDescription}</p>}
+        <FormField label="Details">
+          {(control) => <textarea {...control} rows={3} value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Plan for the day…" />}
+        </FormField>
+        <div className="stack-s" role="group" aria-labelledby="captain-bring-label">
+          <span className="label" id="captain-bring-label">What to bring</span>
+          <ChipInput chips={chips} onChange={setChips} placeholder="Type an item and press Enter, e.g. Ice" />
+          <p className="muted small m0">Passengers can claim an item to bring.</p>
           {claimedRemoved.length > 0 && (
-            <p className="error-text small m0">Removing {claimedRemoved.map((i) => i.label).join(', ')}, which someone already said they’d bring.</p>
+            <p className="error-text small m0">Removing {claimedRemoved.map((item) => item.label).join(', ')}, which someone already said they’d bring.</p>
           )}
           {bringNote && <p className="muted small m0">Earlier note: “{bringNote}”</p>}
         </div>
-      </section>
+      </Section>
+
+      <Section title="Seats" right={!editing && <span className="small" aria-live="polite">{Math.max(0, passengerSeats)} passenger seats</span>}>
+        {editing ? <p className="muted small m0">Change captains and held seats from the sail page.</p> : (
+          <>
+            <SeatStrip seats={seats} />
+            {captains.length > 0 && (
+              <div className="stack-s">
+                <strong>Captains aboard</strong>
+                <div className="chips" role="group" aria-label="Captains aboard">
+                  {captains.map((captain) => (
+                    <ToggleChip key={captain.id} selected={aboard.has(captain.id)} onClick={() => toggleCaptain(captain.id)}>
+                      {aboard.has(captain.id) && <span aria-hidden="true">✓</span>}{captain.full_name || captain.email}
+                    </ToggleChip>
+                  ))}
+                </div>
+              </div>
+            )}
+            <SeatStepper label="Held seats" hint="Reserve seats to give to someone later."
+              value={held} max={Math.max(0, 12 - aboard.size)} onChange={setHeld} />
+            {passengerSeats < 0 && <p className="error-text m0" role="alert">Reduce captains or held seats to fit 12 aboard.</p>}
+          </>
+        )}
+        <SeatStepper label="Guests per passenger" hint="Guests take passenger seats. If a party doesn’t fit, the rest go on the waitlist."
+          value={guestLimit} max={5} onChange={setGuestLimit} />
+      </Section>
 
       {!editing && (
-        <section className="card stack">
-          <h3 className="m0">Seats</h3>
-          <div className="checks">
-            {captains.map((m) => (
-              <label key={m.id} className="check">
-                <input type="checkbox" checked={aboard.has(m.id)} onChange={(e) => {
-                  const next = new Set(aboard);
-                  if (e.target.checked) next.add(m.id); else next.delete(m.id);
-                  setAboard(next);
-                }} /> {m.full_name || m.email}
-              </label>
-            ))}
-          </div>
-          <label>Held seats<input type="number" min={0} max={12} value={held} onChange={(e) => setHeld(Number(e.target.value))} /></label>
-          <p className={passengerSeats < 0 ? 'error-text' : 'muted small'}>
-            {aboard.size} captains + {held} held → <strong>{Math.max(0, passengerSeats)} passenger seats</strong> (12 max aboard)
+        <Section title="Announce this sail">
+          <ToggleSwitch checked={notify} onChange={(event) => setNotify(event.target.checked)}>{announceLabel}</ToggleSwitch>
+          <p className="muted small m0">
+            {notify ? 'Members who get new-sail alerts will receive an email.' : 'The sail will be posted without a new-sail email.'}
           </p>
-        </section>
-      )}
-      <section className="card stack-s">
-        <label>Guests each passenger can bring
-          <select value={guestLimit} onChange={(e) => setGuestLimit(Number(e.target.value))}>
-            {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 0 ? 'No guests' : n}</option>)}
-          </select>
-        </label>
-        <p className="muted small m0">Guests take passenger seats. If a party doesn’t fit, the rest go on the waitlist.</p>
-      </section>
-      {editing && <p className="muted small">Change captains and held seats from the sail page.</p>}
-
-      {!editing && (
-        <label className="check card">
-          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          Email members about this sail{alertCount !== null && ` (${alertCount} ${alertCount === 1 ? 'person gets' : 'people get'} new-sail alerts)`}
-        </label>
+        </Section>
       )}
 
-      {error && <p className="error-text">{error}</p>}
-      <button className="primary" disabled={busy || passengerSeats < 0 || !start}>
-        {editing ? 'Save changes' : notify ? `Post sail and email ${alertCount ?? ''} ${alertCount === 1 ? 'person' : 'people'}`.replace('  ', ' ') : 'Post sail quietly'}
-      </button>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <Button type="submit" busy={busy} disabled={passengerSeats < 0 || !start} className="captain-submit">
+        {editing ? 'Save changes' : notify ? `Post sail and ${announceLabel.toLowerCase()}` : 'Post sail quietly'}
+      </Button>
     </form>
+  );
+}
+
+function SeatStepper({ label, hint, value, max, onChange }: {
+  label: string;
+  hint: string;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="captain-stepper">
+      <div>
+        <strong>{label}</strong>
+        <p className="muted small m0">{hint}</p>
+      </div>
+      <div className="captain-stepper-buttons" role="group" aria-label={label}>
+        <Button variant="secondary" aria-label={`Decrease ${label.toLowerCase()}`} disabled={value <= 0}
+          onClick={() => onChange(value - 1)}>−</Button>
+        <output aria-label={label}>{value}</output>
+        <Button variant="secondary" aria-label={`Increase ${label.toLowerCase()}`} disabled={value >= max}
+          onClick={() => onChange(value + 1)}>+</Button>
+      </div>
+    </div>
   );
 }
