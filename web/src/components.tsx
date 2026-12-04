@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Forecast } from './lib/types';
 import { fmtStamp } from './lib/format';
+import { RemovableChip } from './ui/controls';
+import { StatusBadge } from './ui/seating';
 
 /** Conditions are only shown within a day of the sail; marine forecasts change too much before that. */
 const WINDOW_MS = 24 * 3600_000;
@@ -13,7 +15,7 @@ export function WeatherBadge({ startsAt, f }: { startsAt: string; f?: Forecast |
   const cur = usable(startsAt, f);
   if (!cur) return <span className="badge muted">Weather coming soon</span>;
   const cls = cur.flags.includes('might be bumpy') ? 'warn' : cur.flags.includes('likely motoring') ? 'calm' : 'good';
-  return <span className={`badge ${cls}`}>{cur.verdict}</span>;
+  return <StatusBadge tone={cls}>{cur.verdict}</StatusBadge>;
 }
 
 export function WeatherPanel({ startsAt, f }: { startsAt: string; f?: Forecast | null }) {
@@ -80,10 +82,7 @@ export function ChipInput({ chips, onChange, placeholder }: {
   return (
     <div className="chip-input">
       {chips.map((c) => (
-        <span key={c} className="chip">
-          {c}
-          <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(chips.filter((x) => x !== c))}>×</button>
-        </span>
+        <RemovableChip key={c} label={c} onRemove={() => onChange(chips.filter((x) => x !== c))} />
       ))}
       <input
         value={text}
