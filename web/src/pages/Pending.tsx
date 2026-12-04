@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
+import { Button, FormField } from '../ui/controls';
+import '../styles/other.css';
 
 export default function Pending() {
   const { profile, session, reloadProfile } = useSession();
@@ -21,8 +23,8 @@ export default function Pending() {
   const rejected = profile?.status === 'rejected';
   return (
     <main className="center">
-      <div className="card login">
-        <h2>{rejected ? 'Account not approved' : 'Waiting for approval'}</h2>
+      <div className="card login auth-card">
+        <h1>{rejected ? 'Account not approved' : 'Waiting for approval'}</h1>
         {rejected ? (
           <p>A captain declined this account. Reach out to them if you think that's a mistake.</p>
         ) : (
@@ -31,15 +33,21 @@ export default function Pending() {
               and you'll get an email when you can start signing up for sails.</p>
             <form onSubmit={save} className="stack">
               <p className="muted small">Tell the captains who you are:</p>
-              <label>Your name<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
-              <label>Mobile (optional)<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-              <button className="primary">{saved ? 'Saved ✓' : 'Save'}</button>
+              <FormField label="Your name">
+                {(props) => <input {...props} required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
+              </FormField>
+              <FormField label="Mobile (optional)">
+                {(props) => <input {...props} type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+              </FormField>
+              <Button type="submit">{saved ? 'Saved ✓' : 'Save'}</Button>
             </form>
-            <button className="link" onClick={reloadProfile}>Check again</button>
           </>
         )}
-        {error && <p className="error-text">{error}</p>}
-        <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        {error && <p className="error-text" role="alert">{error}</p>}
+        <div className="auth-actions">
+          {!rejected && <Button variant="ghost" onClick={reloadProfile}>Check again</Button>}
+          <Button variant="ghost" onClick={() => supabase.auth.signOut()}>Sign out</Button>
+        </div>
       </div>
     </main>
   );
