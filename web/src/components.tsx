@@ -74,8 +74,8 @@ export function ChipInput({ chips, onChange, placeholder }: {
   chips: string[]; onChange: (next: string[]) => void; placeholder?: string;
 }) {
   const [text, setText] = useState('');
-  const add = () => {
-    const v = text.trim().replace(/,$/, '').trim();
+  const add = (value = text) => {
+    const v = value.trim().replace(/,$/, '').trim();
     if (v && !chips.some((c) => c.toLowerCase() === v.toLowerCase())) onChange([...chips, v]);
     setText('');
   };
@@ -87,12 +87,15 @@ export function ChipInput({ chips, onChange, placeholder }: {
       <input
         value={text}
         placeholder={chips.length ? 'Add another…' : placeholder}
-        onChange={(e) => (e.target.value.endsWith(',') ? (setText(e.target.value), setTimeout(add)) : setText(e.target.value))}
+        onChange={(e) => {
+          const value = e.target.value;
+          if (value.endsWith(',')) add(value); else setText(value);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); add(); }
           if (e.key === 'Backspace' && !text && chips.length) onChange(chips.slice(0, -1));
         }}
-        onBlur={add}
+        onBlur={() => add()}
       />
     </div>
   );
