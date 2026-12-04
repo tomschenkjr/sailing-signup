@@ -285,13 +285,16 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      "template": {
+        "confirmation": {
+          "subject": "Confirm your Sailing signup account",
+          "content_path": "./supabase/templates/confirm-signup.html"
+        },
+        "magic_link": {
+          "subject": "Your Sailing signup sign-in code",
+          "content_path": "./supabase/templates/magic-link.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

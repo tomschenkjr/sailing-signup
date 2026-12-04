@@ -1,6 +1,7 @@
 // Drains the notifications outbox and sends each message by email via Resend.
 // Run on a schedule (see README). Env: RESEND_API_KEY, EMAIL_FROM, APP_URL, CRON_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { renderNotificationEmail } from './email.ts';
 
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
@@ -14,7 +15,7 @@ Deno.serve(async (req) => {
   if (!apiKey) return new Response('RESEND_API_KEY not set', { status: 500 });
 
   const { data: batch, error } = await db.from('notifications')
-    .select('id, subject, body, profiles!inner(email)')
+    .select('id, kind, subject, body, profiles!inner(email)')
     .is('sent_at', null)
     .is('error', null)
     .order('created_at')
@@ -25,11 +26,11 @@ Deno.serve(async (req) => {
   for (const n of batch ?? []) {
     // deno-lint-ignore no-explicit-any
     const to = (n as any).profiles.email as string;
-    const text = `${n.body}\n\n${appUrl ? `Open the app: ${appUrl}\n` : ''}\nYou can turn off emails on your Profile page.`;
+    const { text, html } = renderNotificationEmail(n, appUrl);
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to, subject: n.subject, text }),
+      body: JSON.stringify({ from, to, subject: n.subject, text, html }),
     });
     if (r.ok) {
       await db.from('notifications').update({ sent_at: new Date().toISOString() }).eq('id', n.id);
