@@ -5,6 +5,7 @@ import { EVENT_FAQ, FAQ_SECTIONS, faqHref, type FaqQuestion } from '../lib/faq';
 import type { EventType } from '../lib/types';
 import { ErrorNote, useLoader } from '../components';
 import { Button, FormField } from '../ui/controls';
+import { FaqPhotos, type FaqImage } from './FaqPhotos';
 import '../styles/other.css';
 
 interface Draft {
@@ -19,12 +20,20 @@ export default function Faq({ topic, anchor }: { topic?: string; anchor?: string
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const { data, busy, error, setError, reload, act } = useLoader(async () => {
-    const [questions, events] = await Promise.all([
+    const [questions, events, images] = await Promise.all([
       supabase.from('faq_questions').select('id, section, anchor, question, answer').order('sort'),
       supabase.from('event_types').select('id, name, description').order('name'),
+      supabase.from('faq_images').select('id, question_id, path, alt_text, caption').order('sort'),
     ]);
-    if (questions.error || events.error) throw questions.error ?? events.error;
-    return { questions: (questions.data ?? []) as FaqQuestion[], events: (events.data ?? []) as EventType[] };
+    const failure = questions.error ?? events.error ?? images.error;
+    if (failure) throw failure;
+    const byQuestion = new Map<string, FaqImage[]>();
+    for (const image of (images.data ?? []) as FaqImage[]) {
+      const previous = byQuestion.get(image.question_id) ?? [];
+      previous.push(image);
+      byQuestion.set(image.question_id, previous);
+    }
+    return { questions: (questions.data ?? []) as FaqQuestion[], events: (events.data ?? []) as EventType[], byQuestion };
   }, []);
   const loaded = data !== null;
 
@@ -70,6 +79,8 @@ export default function Faq({ topic, anchor }: { topic?: string; anchor?: string
                 <details className="faq-question" id={`faq-${s.id}-${entry.anchor}`} open>
                   <summary>{entry.question}</summary>
                   <p className="pre">{entry.answer}</p>
+                  <FaqPhotos question={entry.id} images={data.byQuestion.get(entry.id) ?? []}
+                    key={String(editingFaq)} editing={editingFaq} busy={busy} act={act} />
                 </details>
                 {editingFaq && (draft?.id === entry.id ? <FaqEditor
                   draft={draft} onChange={setDraft} busy={busy} onSave={save} onCancel={() => setDraft(null)}
@@ -77,7 +88,7 @@ export default function Faq({ topic, anchor }: { topic?: string; anchor?: string
                   <div className="row wrap gap-s faq-editor-actions">
                     <Button variant="ghost" disabled={busy} onClick={() => setDraft(entry)} aria-label={`Edit ${entry.question}`}>Edit</Button>
                     <Button variant="destructive" disabled={busy} aria-label={`Delete ${entry.question}`} onClick={() => {
-                      if (confirm(`Delete “${entry.question}” from the FAQ?`)) {
+                      if (confirm(`Delete “${entry.question}” and any photos from the FAQ?`)) {
                         void act(async () => { await rpc('delete_faq_question', { p_id: entry.id }); });
                       }
                     }}>Delete</Button>
