@@ -8,9 +8,10 @@ import type {
 } from '../lib/types';
 import { ChipInput, ErrorNote, MessageItem, Section, useLoader, WeatherPanel } from '../components';
 import { PlanYourDay } from '../plan';
-import { Button } from '../ui/controls';
-import { StatusBadge } from '../ui/seating';
+import { Button, FormField } from '../ui/controls';
+import { Avatar, StatusBadge } from '../ui/seating';
 import CaptainSailManagement from './CaptainSailManagement';
+import '../styles/passenger.css';
 import '../styles/captain.css';
 
 interface GuestDraft { name: string; notes: string }
@@ -82,6 +83,10 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const cancelled = s.status === 'cancelled';
   const past = new Date(s.ends_at) < new Date();
   const open = Math.max(0, s.passenger_capacity - s.confirmed_count);
+  const availableToJoin = waitlist.length ? 0 : open;
+  const groupSize = drafts.length + 1;
+  const groupSeated = Math.min(groupSize, availableToJoin);
+  const groupWaiting = groupSize - groupSeated;
   const waitPos = (id: string) => waitlist.findIndex((g) => g.id === id) + 1;
 
   const join = () => act(async () => {
@@ -95,9 +100,191 @@ export default function SailDetail({ sailId }: { sailId: string }) {
     setJoining(false); setDrafts([]);
   });
 
-  const weather = !cancelled && (
-    <Section title="Weather"><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>
+  const captainHeader = (
+    <header className="captain-sail-heading">
+      <div>
+        <div className="row wrap gap-s">
+          {s.event_tag && <p className="m0"><strong>{s.event_tag}</strong>{data.eventDescription && `: ${data.eventDescription}`}</p>}
+          <span className="captain-view-label">Captain view</span>
+          {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
+        </div>
+        <h1>{s.title}</h1>
+        <p className="muted">{fmtRange(s.starts_at, s.ends_at)}
+          {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
+        </p>
+        {s.details && <p className="pre">{s.details}</p>}
+      </div>
+      {!cancelled && (
+        <div className="captain-actions">
+          <Button variant="secondary" onClick={() => navigate(`/sail/${s.id}/edit`)}>Edit sail</Button>
+          <Button variant="destructive" disabled={busy} onClick={() =>
+            confirm('Cancel this sail? Everyone on it will get an email.') && void act(() => rpc('cancel_sail', { p_sail: s.id }))}>
+            Cancel sail
+          </Button>
+        </div>
+      )}
+    </header>
   );
+
+  const header = (
+      <section className="card passenger-sail-header">
+        <div className="row wrap gap-s">
+          <h1 className="m0">{s.title}</h1>
+          {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
+        </div>
+        <p className="muted"><time dateTime={s.starts_at}>{fmtRange(s.starts_at, s.ends_at)}</time></p>
+        {s.event_tag && <p className="sailing-event m0">
+          <strong>{s.event_tag}{data.eventDescription ? ':' : ''}</strong>{data.eventDescription && ` ${data.eventDescription}`}
+        </p>}
+        {s.details && <p className="pre">{s.details}</p>}
+        <p className="small muted">
+          {s.captain_count} captains · {s.passenger_capacity} passenger seats
+          · 12 max aboard
+          {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
+        </p>
+      </section>
+  );
+
+  const seatStatus = !cancelled && !past && (!isCaptain || !captaining) && (
+        <section className={`card my-status${!isCaptain && mine ? ` passenger-seat-${mine.status}` : ''}`}>
+          {captaining ? (
+            <>
+              <p><strong>You’re captaining this one.</strong></p>
+              <button className="secondary" disabled={busy} onClick={() =>
+                confirm('Take yourself off as a captain? Your seat goes to the waitlist.') &&
+                act(() => rpc('set_captain_aboard', { p_sail: s.id, p_captain: me, p_aboard: false }))}>
+                I can’t make it
+              </button>
+            </>
+          ) : mine?.status === 'confirmed' ? (
+            <>
+              <div>
+                <h2>You’re on the boat.</h2>
+                {mine.confirmed_at && <p className="m0 small">Seat confirmed {fmtDay(mine.confirmed_at)}.</p>}
+              </div>
+              <Button variant="secondary" disabled={busy} onClick={() =>
+                confirm(myGuests.length
+                  ? `Give up your seat? Your ${myGuests.length === 1 ? 'guest' : `${myGuests.length} guests`} will be removed too, and the seats go to the waitlist.`
+                  : 'Give up your seat? It goes to the next person on the waitlist.') &&
+                act(() => rpc('leave_sail', { p_sail: s.id }))}>Can’t make it</Button>
+            </>
+          ) : mine?.status === 'waitlist' ? (
+            <>
+              <div>
+                <h2>You’re #{waitPos(mine.id)} on the waitlist.</h2>
+                <p className="m0 small">We’ll email you if a seat opens.</p>
+              </div>
+              <Button variant="secondary" disabled={busy} onClick={() => act(() => rpc('leave_sail', { p_sail: s.id }))}>Leave waitlist</Button>
+            </>
+          ) : !joining ? (
+            <>
+              <h2>{open > 0 ? `${open} seat${open === 1 ? '' : 's'} open` : `Full · ${waitlist.length} on the waitlist`}</h2>
+              <Button busy={busy} onClick={() => (s.guest_limit > 0 ? setJoining(true) : join())}>
+                {availableToJoin > 0 ? 'Count me in' : 'Join the waitlist'}
+              </Button>
+            </>
+          ) : (
+            <form className="passenger-join stack-s" onSubmit={(e) => { e.preventDefault(); join(); }}>
+              <div>
+                <h2>{availableToJoin > 0 ? 'Count me in' : 'Join the waitlist'}</h2>
+                <p className="muted small m0">{fmtRange(s.starts_at, s.ends_at)}</p>
+              </div>
+              <div className="passenger-join-guests stack-s">
+                <div className="row between wrap">
+                  <div>
+                    <strong>Bringing guests?</strong>
+                    <p className="muted small m0">Up to {s.guest_limit} on this sail.</p>
+                  </div>
+                  <div className="row gap-s" role="group" aria-label="Number of guests">
+                    <Button variant="secondary" aria-label="Remove last guest" disabled={busy || !drafts.length}
+                      onClick={() => setDrafts(drafts.slice(0, -1))}>−</Button>
+                    <output aria-live="polite">{drafts.length}</output>
+                    <Button variant="secondary" aria-label="Add a guest" disabled={busy || drafts.length >= s.guest_limit}
+                      onClick={() => setDrafts([...drafts, { name: '', notes: '' }])}>+</Button>
+                  </div>
+                </div>
+                {drafts.map((d, i) => (
+                  <div key={i} className="passenger-join-draft stack-s">
+                    <FormField label={`Guest ${i + 1} name`}>
+                      {(field) => <input {...field} required value={d.name}
+                        onChange={(e) => setDrafts(drafts.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />}
+                    </FormField>
+                    <FormField label="Notes for the captains (optional)">
+                      {(field) => <input {...field} value={d.notes} maxLength={300} placeholder="e.g. vegetarian, first time sailing"
+                        onChange={(e) => setDrafts(drafts.map((x, j) => j === i ? { ...x, notes: e.target.value } : x))} />}
+                    </FormField>
+                    <Button variant="ghost" className="passenger-subtle-action" disabled={busy}
+                      onClick={() => setDrafts(drafts.filter((_, j) => i !== j))}>Remove guest {i + 1}</Button>
+                  </div>
+                ))}
+              </div>
+              <div className="passenger-join-preview stack-s">
+                <strong>Your group</strong>
+                <div className="row wrap gap-s" aria-live="polite">
+                  {groupSeated > 0 && <StatusBadge tone="good">{groupSeated} aboard</StatusBadge>}
+                  {groupWaiting > 0 && <StatusBadge tone="calm">{groupWaiting} on the waitlist</StatusBadge>}
+                </div>
+                <p className="small muted m0">Based on current availability. You’ll see the result after you sign up.</p>
+              </div>
+              <Button type="submit" busy={busy}>
+                {drafts.length ? `Sign up me + ${drafts.length} guest${drafts.length === 1 ? '' : 's'}` : 'Just me'}
+              </Button>
+              <Button variant="ghost" className="passenger-subtle-action" disabled={busy}
+                onClick={() => { setJoining(false); setDrafts([]); }}>Cancel</Button>
+            </form>
+          )}
+        </section>
+      );
+
+  const guests = mine && !cancelled && !past && (myGuests.length > 0 || s.guest_limit > 0) && (
+        <Section title="Your guests" right={<span className="small muted">{myGuests.length} of {s.guest_limit}</span>}>
+          <ul className="list">
+            {myGuests.map((g) => (
+              <li key={g.id}>
+                {editingGuest === g.id ? (
+                  <form className="stack-s" onSubmit={(e) => {
+                    e.preventDefault();
+                    act(() => rpc('update_guest', { p_signup: g.id, p_name: guestDraft.name, p_notes: guestDraft.notes })).then(() => setEditingGuest(null));
+                  }}>
+                    <label>Name<input required value={guestDraft.name} onChange={(e) => setGuestDraft({ ...guestDraft, name: e.target.value })} /></label>
+                    <label>Notes for the captains<input value={guestDraft.notes} maxLength={300} onChange={(e) => setGuestDraft({ ...guestDraft, notes: e.target.value })} /></label>
+                    <div className="row gap-s"><button className="small-btn primary" disabled={busy}>Save</button>
+                      <button type="button" className="small-btn link" onClick={() => setEditingGuest(null)}>Cancel</button></div>
+                  </form>
+                ) : (
+                  <div className="row between wrap">
+                    <div className="row gap-s">
+                      <Avatar variant="guest" name={who(g)} />
+                      <div className="passenger-roster-name">
+                        <strong>{g.guest_name}</strong>
+                        <span className="muted small">{g.status === 'confirmed' ? 'On the boat' : `#${waitPos(g.id)} on the waitlist`}</span>
+                        {data.guestNotes.get(g.id) && <span className="muted small">{data.guestNotes.get(g.id)}</span>}
+                      </div>
+                    </div>
+                    <span className="row gap-s">
+                      <button className="small-btn link" disabled={busy} onClick={() => { setEditingGuest(g.id); setGuestDraft({ name: g.guest_name ?? '', notes: data.guestNotes.get(g.id) ?? '' }); }}>Edit</button>
+                      <button className="small-btn link" disabled={busy} onClick={() => confirm(`Remove ${g.guest_name}?`) && act(() => rpc('remove_guest', { p_signup: g.id }))}>Remove</button>
+                    </span>
+                  </div>
+                )}
+              </li>
+            ))}
+            {myGuests.length === 0 && <li className="muted small">You haven’t added anyone.</li>}
+          </ul>
+          {myGuests.length < s.guest_limit && (
+            <AddGuest busy={busy} onAdd={(n, notes) => act(() => rpc('add_guest', { p_sail: s.id, p_name: n, p_notes: notes || null }))} />
+          )}
+        </Section>
+      );
+
+  const weather = !cancelled && <Section title={isCaptain ? 'Weather' : 'On the water'}><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>;
+
+  const plan = !cancelled && !past && (
+        <Section title="Plan your day">
+          <PlanYourDay sail={s} forecast={data.forecast} eventDescription={data.eventDescription} />
+        </Section>
+      );
+
   const bringList = (
       <Section title="What to bring" right={isCaptain && data.items.length > 0 && (
           <span className="small muted">{data.items.filter((item) => item.claimed_by).length} of {data.items.length} claimed</span>
@@ -128,7 +315,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           <p className="muted small">Tap an item to say you’ll bring it.</p>
         )}
         {(onRoster || isCaptain) && !cancelled && (
-          <div className="stack-s" style={{ marginTop: '.75rem' }}>
+          <div className="stack-s passenger-bring-input">
             <ChipInput chips={newItems} onChange={setNewItems}
               placeholder={isCaptain ? 'Add to the list, e.g. Ice' : 'Add something you’ll bring…'} />
             {newItems.length > 0 && (
@@ -143,204 +330,14 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       </Section>
   );
 
-  return (
-    <div className={isCaptain ? 'stack captain-screen' : 'stack'}>
-      <a href="#/" className={isCaptain ? 'link captain-back' : 'link small'}>← All sails</a>
-      <ErrorNote error={error} onClose={() => setError(null)} />
+  const musicAboard = data.music && !cancelled && <MusicAboard music={data.music} />;
 
-      {isCaptain ? (
-        <header className="captain-sail-heading">
-          <div>
-            <div className="row wrap gap-s">
-              {s.event_tag && <p className="m0"><strong>{s.event_tag}</strong>{data.eventDescription && `: ${data.eventDescription}`}</p>}
-              <span className="captain-view-label">Captain view</span>
-              {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
-            </div>
-            <h1>{s.title}</h1>
-            <p className="muted">{fmtRange(s.starts_at, s.ends_at)}
-              {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
-            </p>
-            {s.details && <p className="pre">{s.details}</p>}
-          </div>
-          {!cancelled && (
-            <div className="captain-actions">
-              <Button variant="secondary" onClick={() => navigate(`/sail/${s.id}/edit`)}>Edit sail</Button>
-              <Button variant="destructive" disabled={busy} onClick={() =>
-                confirm('Cancel this sail? Everyone on it will get an email.') && void act(() => rpc('cancel_sail', { p_sail: s.id }))}>
-                Cancel sail
-              </Button>
-            </div>
-          )}
-        </header>
-      ) : (
-        <section className="card">
-          <div className="row wrap gap-s">
-            <h2 className="m0">{s.title}</h2>
-            {s.event_tag && <span className="badge event">{s.event_tag}</span>}
-            {cancelled && <span className="badge warn">Cancelled</span>}
-          </div>
-          {data.eventDescription && <p className="event-desc small m0">{data.eventDescription}</p>}
-          <p className="muted">{fmtRange(s.starts_at, s.ends_at)}</p>
-          {s.details && <p className="pre">{s.details}</p>}
-          <p className="small muted">
-            {s.captain_count} captains · {s.passenger_capacity} passenger seats · 12 max aboard
-            {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
-          </p>
-        </section>
-      )}
-
-      {notice && <div className="notice row between"><span>{notice}</span><button className="link" onClick={() => setNotice(null)}>Dismiss</button></div>}
-
-      {!cancelled && !past && (!isCaptain || !captaining) && (
-        <section className="card my-status">
-          {captaining ? (
-            <>
-              <p><strong>You’re captaining this one.</strong></p>
-              <button className="secondary" disabled={busy} onClick={() =>
-                confirm('Take yourself off as a captain? Your seat goes to the waitlist.') &&
-                act(() => rpc('set_captain_aboard', { p_sail: s.id, p_captain: me, p_aboard: false }))}>
-                I can’t make it
-              </button>
-            </>
-          ) : mine?.status === 'confirmed' ? (
-            <>
-              <p><strong>You’re on the boat.</strong> 🎉
-                {mine.confirmed_at && <span className="muted small"> Seat confirmed {fmtDay(mine.confirmed_at)}.</span>}</p>
-              <button className="secondary" disabled={busy} onClick={() =>
-                confirm(myGuests.length
-                  ? `Give up your seat? Your ${myGuests.length === 1 ? 'guest' : `${myGuests.length} guests`} will be removed too, and the seats go to the waitlist.`
-                  : 'Give up your seat? It goes to the next person on the waitlist.') &&
-                act(() => rpc('leave_sail', { p_sail: s.id }))}>Can’t make it</button>
-            </>
-          ) : mine?.status === 'waitlist' ? (
-            <>
-              <p><strong>You’re #{waitPos(mine.id)} on the waitlist.</strong> We’ll email you if a seat opens.</p>
-              <button className="secondary" disabled={busy} onClick={() => act(() => rpc('leave_sail', { p_sail: s.id }))}>Leave waitlist</button>
-            </>
-          ) : !joining ? (
-            <>
-              <p>{open > 0 ? `${open} seat${open === 1 ? '' : 's'} open.` : `Full right now · ${waitlist.length} on the waitlist.`}</p>
-              <button className="primary" disabled={busy} onClick={() => (s.guest_limit > 0 ? setJoining(true) : join())}>
-                {open > 0 && waitlist.length === 0 ? 'Count me in' : 'Join the waitlist'}
-              </button>
-            </>
-          ) : (
-            <form className="stack-s" onSubmit={(e) => { e.preventDefault(); join(); }}>
-              <p className="m0"><strong>Bringing anyone?</strong> <span className="muted small">Up to {s.guest_limit}. Guests take passenger seats; if your group doesn’t fit, the rest wait.</span></p>
-              {drafts.map((d, i) => (
-                <div key={i} className="guest-draft">
-                  <label>Guest {i + 1} name<input required value={d.name} onChange={(e) => setDrafts(drafts.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></label>
-                  <label>Notes for the captains (optional)<input value={d.notes} maxLength={300} placeholder="e.g. vegetarian, first time sailing" onChange={(e) => setDrafts(drafts.map((x, j) => (j === i ? { ...x, notes: e.target.value } : x)))} /></label>
-                  <button type="button" className="small-btn link" onClick={() => setDrafts(drafts.filter((_, j) => j !== i))}>Remove guest</button>
-                </div>
-              ))}
-              {drafts.length < s.guest_limit && (
-                <button type="button" className="small-btn" onClick={() => setDrafts([...drafts, { name: '', notes: '' }])}>+ Add a guest</button>
-              )}
-              <div className="row gap-s wrap">
-                <button className="primary" disabled={busy}>
-                  {drafts.length ? `Sign up me + ${drafts.length} guest${drafts.length === 1 ? '' : 's'}` : 'Just me'}
-                </button>
-                <button type="button" className="link" onClick={() => { setJoining(false); setDrafts([]); }}>Cancel</button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-
-      {mine && !cancelled && !past && (myGuests.length > 0 || s.guest_limit > 0) && (
-        <Section title={`Your guests (${myGuests.length} of ${s.guest_limit})`}>
-          <ul className="list">
-            {myGuests.map((g) => (
-              <li key={g.id}>
-                {editingGuest === g.id ? (
-                  <form className="stack-s" onSubmit={(e) => {
-                    e.preventDefault();
-                    act(() => rpc('update_guest', { p_signup: g.id, p_name: guestDraft.name, p_notes: guestDraft.notes })).then(() => setEditingGuest(null));
-                  }}>
-                    <label>Name<input required value={guestDraft.name} onChange={(e) => setGuestDraft({ ...guestDraft, name: e.target.value })} /></label>
-                    <label>Notes for the captains<input value={guestDraft.notes} maxLength={300} onChange={(e) => setGuestDraft({ ...guestDraft, notes: e.target.value })} /></label>
-                    <div className="row gap-s"><button className="small-btn primary" disabled={busy}>Save</button>
-                      <button type="button" className="small-btn link" onClick={() => setEditingGuest(null)}>Cancel</button></div>
-                  </form>
-                ) : (
-                  <div className="row between">
-                    <span>{g.guest_name}
-                      <span className="muted small"> · {g.status === 'confirmed' ? 'on the boat' : `#${waitPos(g.id)} on the waitlist`}</span>
-                      {data.guestNotes.get(g.id) && <span className="muted small"> · {data.guestNotes.get(g.id)}</span>}
-                    </span>
-                    <span className="row gap-s">
-                      <button className="small-btn link" disabled={busy} onClick={() => { setEditingGuest(g.id); setGuestDraft({ name: g.guest_name ?? '', notes: data.guestNotes.get(g.id) ?? '' }); }}>Edit</button>
-                      <button className="small-btn link" disabled={busy} onClick={() => confirm(`Remove ${g.guest_name}?`) && act(() => rpc('remove_guest', { p_signup: g.id }))}>Remove</button>
-                    </span>
-                  </div>
-                )}
-              </li>
-            ))}
-            {myGuests.length === 0 && <li className="muted small">You haven’t added anyone.</li>}
-          </ul>
-          {myGuests.length < s.guest_limit && (
-            <AddGuest busy={busy} onAdd={(n, notes) => act(() => rpc('add_guest', { p_sail: s.id, p_name: n, p_notes: notes || null }))} />
-          )}
-        </Section>
-      )}
-
-      {isCaptain && (
-        <CaptainSailManagement sail={s} crew={data.crew} confirmed={confirmed} waitlist={waitlist}
-          members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} guestNotes={data.guestNotes}
-          me={me} busy={busy} act={act}>
-          {weather}
-          {bringList}
-        </CaptainSailManagement>
-      )}
-
-      {!isCaptain && weather}
-
-      {!cancelled && !past && (
-        <Section title="Plan your day">
-          <PlanYourDay sail={s} forecast={data.forecast} eventDescription={data.eventDescription} />
-        </Section>
-      )}
-
-      {!isCaptain && bringList}
-
-      {!isCaptain && (
-        <Section title={`Who’s going (${s.captain_count + confirmed.length} of 12)`}>
-          <h4>Captains</h4>
-          <ul className="list">
-            {data.crew.map((id) => <li key={id}>{name(id)}{id === me && ' (you)'}</li>)}
-          </ul>
-          <h4>Passengers ({confirmed.length} of {s.passenger_capacity})</h4>
-          <ul className="list">
-            {confirmed.map((g) => (
-              <li key={g.id}>
-                {who(g)}{g.user_id === me && ' (you)'}
-                {g.guest_name && <span className="muted small"> · guest of {g.host_user_id === me ? 'you' : name(g.host_user_id)}</span>}
-                {!g.guest_name && g.added_by && g.added_by !== g.user_id && <span className="muted small"> · invited</span>}
-              </li>
-            ))}
-            {confirmed.length === 0 && <li className="muted small">No passengers yet.</li>}
-          </ul>
-          <h4>Waitlist ({waitlist.length})</h4>
-          <ol className="list">
-            {waitlist.map((g) => (
-              <li key={g.id}>
-                {who(g)}{g.user_id === me && ' (you)'}
-                {g.guest_name && <span className="muted small"> · guest of {g.host_user_id === me ? 'you' : name(g.host_user_id)}</span>}
-              </li>
-            ))}
-            {waitlist.length === 0 && <li className="muted small">Nobody waiting.</li>}
-          </ol>
-        </Section>
-      )}
-
-      {data.music && !cancelled && <MusicAboard music={data.music} />}
-
-      <Section title="Messages">
+  const chat = (
+      <Section title={isCaptain ? 'Messages' : 'Boat chat'}>
         {data.msgs.length === 0 && <p className="muted small">No messages yet.</p>}
         <ul className="messages">
           {data.msgs.map((m) => (
-            <li key={m.id}>
+            <li key={m.id} className={!isCaptain && m.author_id && data.members.get(m.author_id)?.role === 'captain' ? 'passenger-captain-message' : undefined}>
               <MessageItem m={m} authorName={name(m.author_id)} busy={busy}
                 canEdit={m.author_id === me} canDelete={m.author_id === me || isCaptain}
                 onEdit={(body) => act(() => rpc('edit_message', { p_id: m.id, p_body: body }))}
@@ -354,12 +351,116 @@ export default function SailDetail({ sailId }: { sailId: string }) {
             if (!message.trim()) return;
             act(() => rpc('post_message', { p_sail: s.id, p_body: message })).then(() => setMessage(''));
           }}>
-            <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message everyone on this sail (sent by email)" />
-            <button className="secondary" disabled={busy || !message.trim()}>Send</button>
+            <div className="passenger-chat-compose">
+              <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)}
+                aria-label="Message everyone on this sail" placeholder="Message everyone on this sail (sent by email)" />
+              <Button type="submit" disabled={!message.trim()} busy={busy}>Send</Button>
+            </div>
           </form>
         ) : <p className="muted small">Sign up to message the people on this sail.</p>}
       </Section>
+  );
+
+  return (
+    <div className={isCaptain ? 'stack captain-screen' : 'stack passenger-sail'}>
+      <a href="#/" className={isCaptain ? 'link captain-back' : 'link small passenger-back'}>← All sails</a>
+      <ErrorNote error={error} onClose={() => setError(null)} />
+      {notice && <div className="notice row between" role="status"><span>{notice}</span><button className="link" onClick={() => setNotice(null)}>Dismiss</button></div>}
+      {isCaptain ? (
+        <>
+          {captainHeader}
+          {seatStatus}
+          {guests}
+          <CaptainSailManagement sail={s} crew={data.crew} confirmed={confirmed} waitlist={waitlist}
+            members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} guestNotes={data.guestNotes}
+            me={me} busy={busy} act={act}>
+            {weather}
+            {bringList}
+          </CaptainSailManagement>
+          {plan}
+          {musicAboard}
+          {chat}
+        </>
+      ) : (
+        <div className="passenger-sail-layout">
+          <div className="passenger-sail-overview stack">
+            {header}
+            {seatStatus}
+          </div>
+          {guests && <div className="passenger-sail-guests">{guests}</div>}
+          <div className="passenger-sail-chat">{chat}</div>
+          {weather && <div className="passenger-sail-weather">{weather}</div>}
+          {plan && <div className="passenger-sail-plan">{plan}</div>}
+          <div className="passenger-sail-bring">{bringList}</div>
+          <div className="passenger-sail-roster">
+            <PassengerRoster crew={data.crew} confirmed={confirmed} waitlist={waitlist} me={me} name={name} />
+          </div>
+          {musicAboard && <div className="passenger-sail-music">{musicAboard}</div>}
+        </div>
+      )}
     </div>
+  );
+}
+
+function PassengerRoster({ crew, confirmed, waitlist, me, name }: {
+  crew: string[];
+  confirmed: Signup[];
+  waitlist: Signup[];
+  me: string;
+  name: (id: string | null) => string;
+}) {
+  return (
+    <div className="passenger-roster">
+      <Section title="Who’s going" right={<span className="small muted">{crew.length + confirmed.length} of 12 aboard</span>}>
+        <h4>Captains</h4>
+        {crew.length ? (
+          <ul className="passenger-roster-grid" role="list">
+            {crew.map((id) => (
+              <li key={id} className="row gap-s">
+                <Avatar name={name(id)} variant={id === me ? 'you' : 'captain'} size="small" />
+                <span>{name(id)}{id === me && ' (you)'}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="small muted m0">No captains aboard yet.</p>}
+
+        <h4>Passengers and guests</h4>
+        {confirmed.length ? (
+          <ul className="passenger-roster-grid" role="list">
+            {confirmed.map((signup) => <PassengerOnRoster key={signup.id} signup={signup} me={me} name={name} />)}
+          </ul>
+        ) : <p className="small muted m0">No passengers aboard yet.</p>}
+
+        <h4>Waitlist</h4>
+        {waitlist.length ? (
+          <ol className="passenger-roster-waitlist" role="list">
+            {waitlist.map((signup, index) => (
+              <PassengerOnRoster key={signup.id} signup={signup} me={me} name={name} position={index + 1} />
+            ))}
+          </ol>
+        ) : <p className="small muted m0">Nobody waiting.</p>}
+      </Section>
+    </div>
+  );
+}
+
+function PassengerOnRoster({ signup, me, name, position }: {
+  signup: Signup;
+  me: string;
+  name: (id: string | null) => string;
+  position?: number;
+}) {
+  const display = signup.guest_name ?? name(signup.user_id);
+  return (
+    <li className="row gap-s">
+      {position !== undefined && <span className="small muted">{position}.</span>}
+      <Avatar name={display} size="small" variant={signup.user_id === me ? 'you' : signup.guest_name ? 'guest' : 'passenger'} />
+      <span className="passenger-roster-name">
+        <span>{display}{signup.user_id === me && ' (you)'}</span>
+        {signup.guest_name && <span className="small muted">Guest of {signup.host_user_id === me ? 'you' : name(signup.host_user_id)}</span>}
+        {!signup.guest_name && signup.added_by && signup.added_by !== signup.user_id && <span className="small muted">Invited</span>}
+      </span>
+    </li>
   );
 }
 

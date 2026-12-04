@@ -3,6 +3,9 @@ import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { MusicService, PreferenceOption, ProfileMusic } from '../lib/types';
 import { ChipInput } from '../components';
+import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
+import { Avatar } from '../ui/seating';
+import '../styles/passenger.css';
 import { MusicConnections } from './MusicConnections';
 
 const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
@@ -71,38 +74,47 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="stack">
-      <h2>Profile</h2>
-      <form className="card stack" onSubmit={save}>
-        <p className="muted small">{profile?.email} · {profile?.role === 'captain' ? 'Captain' : 'Passenger'}</p>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>Mobile<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="For day-of coordination" /></label>
+    <div className="sailing-profile stack">
+      <header className="sailing-profile-header">
+        <Avatar name={profile?.full_name || profile?.email || ''} variant="captain" size="large" />
+        <div>
+          <h1 className="m0">{profile?.full_name || 'Profile'}</h1>
+          <p className="muted small m0">{profile?.email} · {profile?.role === 'captain' ? 'Captain' : 'Passenger'}</p>
+        </div>
+      </header>
+      <form className="stack" onSubmit={save}>
+        <section className="card stack-s">
+          <h2>Contact</h2>
+          <FormField label="Name">
+            {(field) => <input {...field} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />}
+          </FormField>
+          <FormField label="Mobile" hint="For day-of coordination">
+            {(field) => <input {...field} type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+          </FormField>
+        </section>
 
-        <div className="stack-s">
-          <span className="label">Preferences</span>
-          <p className="muted small m0">Let the captains know. Only captains see these, and you can change them anytime.</p>
-          <div className="chips">
+        <section className="card stack-s">
+          <h2>Preferences</h2>
+          <p className="muted small m0">Only captains see these. Change them anytime.</p>
+          <div className="chips" role="group" aria-label="Preferences">
             {options.map((o) => (
-              <button type="button" key={o.id} className={`chip toggle ${picked.has(o.id) ? 'on' : ''}`}
-                aria-pressed={picked.has(o.id)} onClick={() => toggle(o.id)}>
-                {picked.has(o.id) ? '✓ ' : ''}{o.label}
-              </button>
+              <ToggleChip key={o.id} selected={picked.has(o.id)} onClick={() => toggle(o.id)}>{o.label}</ToggleChip>
             ))}
           </div>
-        </div>
+        </section>
 
-        <fieldset className="stack-s plain">
-          <legend className="label">Music for the boat</legend>
+        <section className="card stack-s">
+          <h2>Music for the boat</h2>
           <p className="muted small m0">Your favourites go into the playlist for each sail you’re on. Captains and the people on your sails can see them.</p>
           <span className="small">Genres</span>
-          <div className="chips">
+          <div className="chips" role="group" aria-label="Genres">
             {GENRES.map((g) => {
               const on = genres.some((x) => x.toLowerCase() === g.toLowerCase());
               return (
-                <button type="button" key={g} className={`chip toggle ${on ? 'on' : ''}`} aria-pressed={on}
+                <ToggleChip key={g} selected={on}
                   onClick={() => { setGenres(on ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...genres, g]); setMsg(null); }}>
-                  {on ? '✓ ' : ''}{g}
-                </button>
+                  {g}
+                </ToggleChip>
               );
             })}
           </div>
@@ -113,39 +125,40 @@ export default function ProfilePage() {
           </label>
           <label>Favourite artists<ChipInput chips={artists} onChange={setArtists} placeholder="e.g. Steely Dan, then Enter" /></label>
           <label>Songs you’d love to hear<ChipInput chips={songs} onChange={setSongs} placeholder="Song — Artist, then Enter" /></label>
-          <label>I listen on
-            <select value={service} onChange={(e) => setService(e.target.value as MusicService | '')}>
+          <FormField label="I listen on">
+            {(field) => <select {...field} value={service} onChange={(e) => setService(e.target.value as MusicService | '')}>
               <option value="">Not saying</option>
               {SERVICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
+            </select>}
+          </FormField>
           {service && (
-            <label>Link to your profile or a playlist (optional)
-              <input type="url" inputMode="url" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} placeholder="https://…" />
-            </label>
+            <FormField label="Link to your profile or a playlist (optional)">
+              {(field) => <input {...field} type="url" inputMode="url" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} placeholder="https://…" />}
+            </FormField>
           )}
           <p className="muted small m0">Up to 25 of each.</p>
           {profile && <MusicConnections userId={profile.id} />}
-        </fieldset>
+        </section>
 
-        <fieldset className="stack-s plain">
-          <legend className="label">Email me about</legend>
+        <section className="card sailing-alerts">
+          <h2>Email alerts</h2>
           {([
             ['new_sails', 'New sails', 'When captains post a date'],
             ['my_seat', 'My seat', 'Off the waitlist, invites, cancellations, time changes'],
             ['chat', 'Boat chat', 'Messages on sails I’m on'],
             ['announcements', 'Announcements', 'News from the captains to everyone'],
           ] as const).map(([key, title, hint]) => (
-            <label key={key} className="check toggle-row">
-              <input type="checkbox" checked={notify[key]} onChange={(e) => setNotify({ ...notify, [key]: e.target.checked })} />
-              <span><strong>{title}</strong><span className="muted small"> · {hint}</span></span>
-            </label>
+            <ToggleSwitch key={key} checked={notify[key]} aria-label={title} aria-describedby={`alert-hint-${key}`}
+              onChange={(e) => setNotify({ ...notify, [key]: e.target.checked })}>
+              <strong>{title}</strong>
+              <span className="muted small" id={`alert-hint-${key}`}>{hint}</span>
+            </ToggleSwitch>
           ))}
-        </fieldset>
-        <button className="primary" disabled={busy}>Save</button>
-        {msg && <p className="small">{msg}</p>}
+        </section>
+        <Button type="submit" busy={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+        {msg && <p className="small" role="status">{msg}</p>}
       </form>
-      <button className="secondary" onClick={() => supabase.auth.signOut()}>Sign out</button>
+      <Button variant="secondary" onClick={() => supabase.auth.signOut()}>Sign out</Button>
     </div>
   );
 }
