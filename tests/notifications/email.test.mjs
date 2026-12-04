@@ -41,9 +41,10 @@ test('omits HTML links when APP_URL is empty or uses a non-web scheme', () => {
 });
 
 for (const filename of ['confirm-signup.html', 'magic-link.html']) {
-  test(`preserves the one-time code and backup link in ${filename}`, async () => {
+  test(`uses a one-time code for cross-device sign-in in ${filename}`, async () => {
     const html = await readFile(new URL(`../../supabase/templates/${filename}`, import.meta.url), 'utf8');
     assert.match(html, /<p[^>]*>\{\{ \.Token \}\}<\/p>/);
-    assert.match(html, /<a href="\{\{ \.ConfirmationURL \}\}"/);
+    assert.match(html, /device where you started/);
+    assert.doesNotMatch(html, /ConfirmationURL|TokenHash/);
   });
 }

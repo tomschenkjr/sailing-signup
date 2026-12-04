@@ -7,11 +7,10 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
-  const [showCode, setShowCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const sendLink = async (e: React.FormEvent) => {
+  const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError(null);
     const { error } = await supabase.auth.signInWithOtp({
@@ -35,7 +34,7 @@ export default function Login() {
     setError(null);
     try {
       if (!await googleSignInAvailable()) {
-        setError('Google sign-in is unavailable. Use the email sign-in link instead.');
+        setError('Google sign-in is unavailable. Sign in with an emailed code.');
         return;
       }
 
@@ -57,34 +56,27 @@ export default function Login() {
         </header>
 
         {!sent ? (
-          <form onSubmit={sendLink} className="stack">
+          <form onSubmit={sendCode} className="stack">
             <FormField label="Email">
               {(props) => <input {...props} type="email" required autoComplete="email" value={email}
                 onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}
             </FormField>
-            <Button type="submit" busy={busy}>Email me a sign-in link</Button>
+            <Button type="submit" busy={busy}>Email me a code</Button>
           </form>
         ) : (
-          <div className="stack">
-            <p role="status">Check <strong>{email}</strong> for an email from Sailing Signup. Open its link to continue.</p>
-            {showCode ? (
-              <form onSubmit={verify} className="stack-s" id="sign-in-code">
-                <FormField label="Code" hint="Enter the code if your email includes one.">
-                  {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
-                    onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" />}
-                </FormField>
-                <Button type="submit" busy={busy} disabled={code.trim().length < 6}>Sign in</Button>
-              </form>
-            ) : (
-              <Button variant="ghost" disabled={busy} onClick={() => setShowCode(true)}>My email includes a code</Button>
-            )}
+          <form onSubmit={verify} className="stack">
+            <p role="status">We sent a sign-in code to <strong>{email}</strong>. You can read the email on another device and enter the code here.</p>
+            <FormField label="Sign-in code">
+              {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
+                onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" pattern="[0-9]{6}" maxLength={6} required />}
+            </FormField>
+            <Button type="submit" busy={busy} disabled={!/^\d{6}$/.test(code)}>Sign in</Button>
             <Button variant="ghost" disabled={busy} onClick={() => {
               setSent(false);
-              setShowCode(false);
               setCode('');
               setError(null);
             }}>Use a different email</Button>
-          </div>
+          </form>
         )}
 
         <div className="divider"><span>or</span></div>
