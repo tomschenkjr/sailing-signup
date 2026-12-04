@@ -69,3 +69,15 @@ export const EVENT_FAQ: Record<string, EventFaq> = {
     tips: ['Bring a warm layer for the ride back.', 'A camera or phone with plenty of battery.'],
   },
 };
+
+export interface FaqQuestion {
+  id: string;
+  section: string;
+  anchor: string;
+  question: string;
+  answer: string;
+}
+
+export function faqHref(section: string, anchor?: string) {
+  return `#/faq/${encodeURIComponent(section)}${anchor ? `/${encodeURIComponent(anchor)}` : ''}`;
+}
