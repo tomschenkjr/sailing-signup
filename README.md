@@ -94,7 +94,7 @@ GitHub Actions does the deploying, so no CLI is needed.
 
 1. **Auth → URL Configuration**: Site URL `https://tomschenkjr.github.io/sailing-signup/`; add the same URL and `http://localhost:5173/` to Redirect URLs.
 2. **Auth → Providers → Google**: enable it with a Google OAuth client ([guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
-3. **Auth → SMTP Settings**: Resend’s SMTP is recommended for sign-in emails. New Free projects need a custom SMTP provider to edit templates. [Supabase template requirements](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier)
+3. **Auth → SMTP Settings**: Enable custom SMTP to send sign-in and signup emails from the app’s domain. Use a sender address on a domain verified in Resend, with **Sailing Signup** as the sender name. For Resend SMTP, enter host `smtp.resend.com`, port `465`, username `resend`, and a Resend API key as the password. Set this in the Supabase dashboard. The notification Edge Function reads the GitHub `EMAIL_FROM` variable separately. After saving, request a sign-in link and verify the From address in the received email. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) · [Resend SMTP setup](https://resend.com/docs/send-with-smtp)
 4. **Auth → Email Templates**: open each template below, enter its subject, paste the contents of its HTML file into the body, and save. Keep both the one-time code (`{{ .Token }}`) and the backup link (`{{ .ConfirmationURL }}`). These two Auth templates also load in the local Supabase stack through `supabase/config.jsonc`. The Deploy Supabase workflow deploys the notification Edge Function.
 
    | Template | Subject | HTML |
