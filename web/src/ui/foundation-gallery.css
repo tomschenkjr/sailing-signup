@@ -1,0 +1,8 @@
+.foundation-gallery h1 { margin-bottom: 1rem; }
+.foundation-examples { display: grid; gap: 1rem; }
+.foundation-examples > .card { display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
+
+@media (min-width: 1024px) {
+  .foundation-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.foundation-examples .section-head a { display: inline-flex; align-items: center; min-height: 44px; }

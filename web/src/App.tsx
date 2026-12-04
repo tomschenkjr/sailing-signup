@@ -1,6 +1,10 @@
 import { configured } from './lib/supabase';
 import { useSession } from './lib/session';
-import { navigate, useRoute } from './lib/router';
+import { useRoute } from './lib/router';
+import { AppFrame } from './ui/AppFrame';
+import { lazy, Suspense } from 'react';
+
+const FoundationGallery = import.meta.env.DEV ? lazy(() => import('./ui/FoundationGallery')) : null;
 import Login from './pages/Login';
 import Pending from './pages/Pending';
 import SailList from './pages/SailList';
@@ -14,6 +18,10 @@ import Faq from './pages/Faq';
 export default function App() {
   const { session, profile, loading, isCaptain } = useSession();
   const route = useRoute();
+
+  if (FoundationGallery && route[0] === '_ui') {
+    return <Suspense fallback={null}><FoundationGallery /></Suspense>;
+  }
 
   if (!configured) {
     return <main className="center"><div className="card"><h2>Almost there</h2>
@@ -35,25 +43,6 @@ export default function App() {
   else if ((a === 'captains' || a === 'admin') && isCaptain) page = <Captains />;
   else page = <SailList />;
 
-  const tab = (path: string, label: string, icon: string, active: boolean) => (
-    <a href={`#${path}`} className={active ? 'active' : ''} onClick={(e) => { e.preventDefault(); navigate(path); }}>
-      <span aria-hidden>{icon}</span>{label}
-    </a>
-  );
-
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <a href="#/" className="brand">⛵ Sailing Signup</a>
-      </header>
-      <main className="content">{page}</main>
-      <nav className="tabs">
-        {tab('/', 'Sails', '🗓️', !a || a === 'sail' || a === 'new')}
-        {tab('/news', 'News', '📣', a === 'news')}
-        {tab('/faq', 'FAQ', '❓', a === 'faq')}
-        {isCaptain && tab('/captains', 'Captains', '⚓', a === 'captains' || a === 'admin')}
-        {tab('/profile', 'Profile', '👤', a === 'profile')}
-      </nav>
-    </div>
-  );
+  const activePath = !a || ['sail', 'new'].includes(a) ? '/' : a === 'admin' ? '/captains' : `/${a}`;
+  return <AppFrame activePath={activePath} isCaptain={isCaptain}>{page}</AppFrame>;
 }
