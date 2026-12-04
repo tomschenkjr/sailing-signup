@@ -449,4 +449,52 @@ assertEq((await q('select path from faq_image_cleanup order by path')).rows.map(
   [pathFor(firstPhoto), pathFor(secondPhoto)].sort(), 'removal and question cascade queue object cleanup');
 await db.exec('reset role');
 
+// #28: the web form saves meeting details atomically and preserves the old RPCs.
+await db.exec('set role authenticated');
+const makeMeetingSail = (title, location, latitude, longitude) => q(
+  `select create_sail_with_meeting_spot($1, now() + interval '2 days', now() + interval '2 days 3 hours',
+    null, null, null, 1, null, false, null, 2, $2, $3, $4) as id`, [title, location, latitude, longitude]);
+await as('p1');
+await expectErr(`select create_sail_with_meeting_spot('Passenger', now(), now() + interval '1 hour',
+  null, null, null, 1, null, false, null, 2, 'Harbor', null, null)`, [], 'passenger cannot set sail meeting details');
+await as('s1');
+const meetingSail = (await makeMeetingSail('Meet at the marina', '  Monroe Harbor, Gate 3  ', 41.8759, -87.61)).rows[0].id;
+const readMeeting = (id) => q('select location, meeting_latitude, meeting_longitude from sail_summary where id = $1', [id])
+  .then(({ rows }) => rows[0]);
+assertEq(await readMeeting(meetingSail), { location: 'Monroe Harbor, Gate 3', meeting_latitude: 41.8759, meeting_longitude: -87.61 },
+  'new sail exposes its meeting spot and exact pin');
+await q("select update_sail($1, 'Legacy update', null, null, null, null, null, 2)", [meetingSail]);
+assertEq((await readMeeting(meetingSail)).location, 'Monroe Harbor, Gate 3', 'legacy updates preserve the meeting spot');
+await q(`select update_sail_with_meeting_spot($1, 'Updated', null, null, null, null, null, 2,
+  'Burnham Harbor', null, null)`, [meetingSail]);
+assertEq(await readMeeting(meetingSail), { location: 'Burnham Harbor', meeting_latitude: null, meeting_longitude: null },
+  'captain can set a text-only meeting spot');
+const noLocation = (await makeMeetingSail('No meeting spot', null, null, null)).rows[0].id;
+assertEq((await readMeeting(noLocation)).location, null, 'captain can create a sail without a location');
+await expectErr(`select create_sail_with_meeting_spot('Invalid pin', now(), now() + interval '1 hour',
+  null, null, null, 1, null, false, null, 2, 'Harbor', 99, -87)`, [], 'invalid coordinates reject the sail transaction');
+assertEq((await q("select count(*)::int as total from sails where title = 'Invalid pin'")).rows[0].total, 0,
+  'invalid pin did not leave a half-created sail');
+
+const photoEvent = (await q("select add_event_type('Photo test', 'Short summary') as id")).rows[0].id;
+await q("select update_event_type_details($1, 'Photo test', 'Short summary', 'Longer sailing details.')", [photoEvent]);
+const eventObjectPath = (id) => `events/${photoEvent}/${id}`;
+for (const id of [firstPhoto, secondPhoto]) {
+  await q("insert into storage.objects values ('faq-images', $1)", [eventObjectPath(id)]);
+}
+await as('p1');
+await expectErr("select set_event_type_image($1, $2, 'Harbor')", [photoEvent, firstPhoto], 'passenger cannot set event photos');
+await as('s1');
+await expectErr("select set_event_type_image($1, $2, '')", [photoEvent, firstPhoto], 'event photos require alt text');
+await q("select set_event_type_image($1, $2, 'Harbor at sunset')", [photoEvent, firstPhoto]);
+assertEq((await q('select details, image_path, image_alt_text from event_types where id = $1', [photoEvent])).rows[0],
+  { details: 'Longer sailing details.', image_path: eventObjectPath(firstPhoto), image_alt_text: 'Harbor at sunset' },
+  'event details and header photo are stored together with alt text');
+await q("select set_event_type_image($1, $2, 'Harbor from the boat')", [photoEvent, secondPhoto]);
+await q('select delete_event_type($1)', [photoEvent]);
+await db.exec('reset role; set role service_role');
+assertEq((await q("select path from faq_image_cleanup where path like 'events/%' order by path")).rows.map(({ path }) => path),
+  [eventObjectPath(firstPhoto), eventObjectPath(secondPhoto)].sort(), 'replacing a photo or deleting its event queues the old object');
+await db.exec('reset role');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

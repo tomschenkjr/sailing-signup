@@ -59,7 +59,10 @@ The Connect button only shows for a service whose keys are set.
 ## Emails and FAQ
 
 - Members choose which emails they get on their Profile: new sails, their seat (waitlist, invites, cancellations, time changes), boat chat, and announcements.
-- The **FAQ** tab covers the boat, getting to the dock, what to wear and bring, and each special event. Its text lives in `web/src/lib/faq.ts`; replace the `[bracketed]` placeholders with your details. Each sail's **Plan your day** section pulls from it, adjusted for the time of day, the weather and the event.
+- Captains can select **Edit FAQ** to replace the seeded placeholders, add questions, and attach photos. Approved members can read the answers and photos. The site resizes JPG, PNG, and WebP files before uploading them. Describe each photo in its alt text.
+- On a sail’s **Getting there** card, the meeting spot comes from the sail form or the FAQ. Enter the optional coordinates to show the exact pin in an OpenStreetMap preview. The preview opens Google Maps. Sails using the default Monroe Harbor directions show a harbor reference pin. [Chicago Harbors’ coordinates](https://www.chicagoharbors.info/harbors/monroe/)
+- **What to wear** pulls its guidance from the FAQ. Captains can set a longer description and a header photo for each special event in the **Captains** menu.
+- **Deploy Supabase** creates the private photo bucket and schedules file cleanup. Removing a question, a photo, or an event header queues the corresponding files for deletion through the Storage API.
 
 ## Weather
 
