@@ -25,7 +25,7 @@
   }
 }
 
-.faq-question + .faq-question,
+.faq-entry + .faq-entry,
 .other-page .faq-event + .faq-event {
   border-top: 1px solid var(--line-soft);
 }
@@ -116,4 +116,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
+}
+
+.faq-editor,
+.faq-editor-actions {
+  margin-block: .35rem .75rem;
 }

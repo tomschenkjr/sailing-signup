@@ -374,4 +374,27 @@ await as('p9'); await q(`select disconnect_music('spotify')`);
 await db.exec(`reset role`);
 assertEq((await q(`select count(*)::int c from music_imports where user_id=$1`, [ids.p9])).rows[0].c, 0, '#14 disconnecting removes imported favourites');
 
+// #18: only approved members can read FAQ answers, only captains can edit.
+await db.exec('set role authenticated');
+await as('p12');
+assertEq((await q('select count(*)::int as total from faq_questions')).rows[0].total, 0, 'pending user cannot read FAQ');
+await as('p1');
+const faqParking = (await q("select id, answer from faq_questions where section = 'dock' and anchor = 'parking'")).rows[0];
+assertEq(Boolean(faqParking?.answer), true, 'approved member sees seeded FAQ with stable anchors');
+await expectErr("select save_faq_question(gen_random_uuid(), 'dock', 'Test', 'Test')", [], 'passenger cannot edit FAQ');
+await expectErr('select delete_faq_question($1)', [faqParking.id], 'passenger cannot delete a FAQ question');
+await expectErr("update faq_questions set answer = 'Changed'", [], 'FAQ writes require an RPC');
+await as('s1');
+await q("select save_faq_question($1, 'dock', 'Parking?', 'Meet at the garage.')", [faqParking.id]);
+assertEq((await q('select question, answer, anchor from faq_questions where id = $1', [faqParking.id])).rows[0],
+  { question: 'Parking?', answer: 'Meet at the garage.', anchor: 'parking' }, 'captain edits without changing the FAQ link');
+const faqNew = (await q('select gen_random_uuid() as id')).rows[0].id;
+await q("select save_faq_question($1, 'boat', 'New question?', 'New answer.')", [faqNew]);
+await q("select save_faq_question($1, 'boat', 'New question?', 'New answer.')", [faqNew]);
+assertEq((await q('select count(*)::int as total from faq_questions where id = $1', [faqNew])).rows[0].total, 1,
+  'replaying a new FAQ save keeps one question');
+await q('select delete_faq_question($1)', [faqNew]);
+assertEq((await q('select count(*)::int as total from faq_questions where id = $1', [faqNew])).rows[0].total, 0, 'captain deletes FAQ question');
+await db.exec('reset role');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

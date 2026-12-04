@@ -39,7 +39,7 @@ export default function App() {
   else if (a === 'new' && isCaptain) page = <SailForm />;
   else if (a === 'news') page = <News />;
   else if (a === 'profile') page = <ProfilePage />;
-  else if (a === 'faq') page = <Faq />;
+  else if (a === 'faq') page = <Faq topic={b} anchor={c} />;
   else if ((a === 'captains' || a === 'admin') && isCaptain) page = <Captains />;
   else page = <SailList />;
 
