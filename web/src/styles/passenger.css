@@ -98,7 +98,6 @@
 .passenger-roster .passenger-roster-waitlist { padding: .65rem; }
 .passenger-roster-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .passenger-sail .weather > div { overflow-wrap: anywhere; }
-.passenger-sail .plan .link { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (min-width: 1024px) {
   .passenger-sail-layout {

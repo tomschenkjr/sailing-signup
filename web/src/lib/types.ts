@@ -29,6 +29,9 @@ export interface Sail {
   confirmed_count: number;
   waitlist_count: number;
   passenger_capacity: number;
+  location: string | null;
+  meeting_latitude: number | null;
+  meeting_longitude: number | null;
 }
 
 export interface Signup {
@@ -89,6 +92,9 @@ export interface EventType {
   id: string;
   name: string;
   description: string | null;
+  details?: string | null;
+  image_path?: string | null;
+  image_alt_text?: string | null;
 }
 
 export interface GuestDetail {
