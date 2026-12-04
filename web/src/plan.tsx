@@ -2,6 +2,7 @@ import { Section } from './components';
 import { EVENT_FAQ, faqHref, type FaqQuestion } from './lib/faq';
 import type { EventType, Forecast, Sail } from './lib/types';
 import { StoredImage } from './ui/StoredImage';
+import burnhamMap from './assets/burnham-harbor.webp';
 import './styles/sail-day.css';
 
 const TZ = 'America/Chicago';
@@ -12,6 +13,14 @@ const localHour = (iso: string) => Number(new Date(iso).toLocaleString('en-US', 
 // Harbor reference point published by the Chicago Harbors. A sail's exact pin
 // takes precedence when supplied by a captain.
 const burnhamHarbor = { latitude: 41.8535, longitude: -87.6102167 };
+const burnhamMapBounds = { west: -87.624, south: 41.8489, east: -87.599, north: 41.861 };
+
+function burnhamMarker(latitude: number, longitude: number) {
+  const { west, south, east, north } = burnhamMapBounds;
+  const x = 100 * (longitude - west) / (east - west);
+  const y = 100 * (north - latitude) / (north - south);
+  return x >= 0 && x <= 100 && y >= 0 && y <= 100 ? { left: `${x}%`, top: `${y}%` } : null;
+}
 
 function MeetingMap({ place, pin, query = place }: {
   place: string;
@@ -24,6 +33,7 @@ function MeetingMap({ place, pin, query = place }: {
   if (!pin) return <a className="sail-day-link" href={googleMaps.href} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>;
 
   const { latitude, longitude } = pin;
+  const marker = burnhamMarker(latitude, longitude);
   const margin = .0025;
   const bounds = [
     Math.max(-180, longitude - margin), Math.max(-85, latitude - margin),
@@ -35,8 +45,15 @@ function MeetingMap({ place, pin, query = place }: {
   }).toString();
 
   return (
-    <div className="sail-map">
-      <iframe src={preview.href} loading="lazy" title={`Map preview for ${place}`} aria-hidden="true" tabIndex={-1} />
+    <div className={marker ? 'sail-map sail-map-local' : 'sail-map'}>
+      {marker ? (
+        <div className="sail-map-preview" aria-hidden="true">
+          <img src={burnhamMap} alt="" width={1200} height={780} loading="lazy" />
+          <span className="sail-map-pin" style={marker} />
+        </div>
+      ) : (
+        <iframe src={preview.href} loading="lazy" title={`Map preview for ${place}`} aria-hidden="true" tabIndex={-1} />
+      )}
       <a className="sail-map-open" href={googleMaps.href} target="_blank" rel="noopener noreferrer">
         <span>Open in Google Maps</span>
       </a>
