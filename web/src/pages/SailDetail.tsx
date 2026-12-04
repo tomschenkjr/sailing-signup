@@ -8,6 +8,10 @@ import type {
 } from '../lib/types';
 import { ChipInput, ErrorNote, MessageItem, Section, useLoader, WeatherPanel } from '../components';
 import { PlanYourDay } from '../plan';
+import { Button } from '../ui/controls';
+import { StatusBadge } from '../ui/seating';
+import CaptainSailManagement from './CaptainSailManagement';
+import '../styles/captain.css';
 
 interface GuestDraft { name: string; notes: string }
 
@@ -16,8 +20,6 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const me = profile!.id;
   const [newItems, setNewItems] = useState<string[]>([]);
   const [message, setMessage] = useState('');
-  const [fillWith, setFillWith] = useState('');
-  const [addCaptain, setAddCaptain] = useState('');
   const [joining, setJoining] = useState(false);
   const [drafts, setDrafts] = useState<GuestDraft[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,28 +82,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const cancelled = s.status === 'cancelled';
   const past = new Date(s.ends_at) < new Date();
   const open = Math.max(0, s.passenger_capacity - s.confirmed_count);
-  const captainsNotAboard = data.allMembers.filter((m) => m.role === 'captain' && !data.crew.includes(m.id));
-  const fillCandidates = data.allMembers.filter((m) =>
-    !data.crew.includes(m.id) && !confirmed.some((g) => g.user_id === m.id));
   const waitPos = (id: string) => waitlist.findIndex((g) => g.id === id) + 1;
-
-  // Preferences and guest notes: captains see everyone's (enforced by the database).
-  const tags = (g: Signup) => {
-    if (!isCaptain) return null;
-    const list = g.user_id ? data.prefsByUser.get(g.user_id) ?? [] : [];
-    const note = g.guest_name ? data.guestNotes.get(g.id) : null;
-    if (!list.length && !note) return null;
-    return <span className="chips inline">{list.map((l) => <span key={l} className="chip pref">{l}</span>)}{note && <span className="chip pref">{note}</span>}</span>;
-  };
-  const headsUp = (() => {
-    if (!isCaptain) return null;
-    const counts = new Map<string, number>();
-    for (const g of confirmed) for (const l of (g.user_id ? data.prefsByUser.get(g.user_id) : []) ?? []) counts.set(l, (counts.get(l) ?? 0) + 1);
-    const guestNotes = confirmed.filter((g) => g.guest_name && data.guestNotes.get(g.id)).length;
-    const parts = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} ${l.toLowerCase()}`);
-    if (guestNotes) parts.push(`${guestNotes} guest note${guestNotes === 1 ? '' : 's'}`);
-    return parts.join(' · ');
-  })();
 
   const join = () => act(async () => {
     const r = await rpc<{ status: string; guests_seated: number; guests_waiting: number }>('join_sail', {
@@ -114,39 +95,103 @@ export default function SailDetail({ sailId }: { sailId: string }) {
     setJoining(false); setDrafts([]);
   });
 
-  return (
-    <div className="stack">
-      <a href="#/" className="link small">← All sails</a>
-      <ErrorNote error={error} onClose={() => setError(null)} />
-
-      <section className="card">
-        <div className="row wrap gap-s">
-          <h2 className="m0">{s.title}</h2>
-          {s.event_tag && <span className="badge event">{s.event_tag}</span>}
-          {cancelled && <span className="badge warn">Cancelled</span>}
+  const weather = !cancelled && (
+    <Section title="Weather"><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>
+  );
+  const bringList = (
+      <Section title="What to bring" right={isCaptain && data.items.length > 0 && (
+          <span className="small muted">{data.items.filter((item) => item.claimed_by).length} of {data.items.length} claimed</span>
+        )}>
+        {s.bring_note && <p className="pre note">{s.bring_note}</p>}
+        {data.items.length === 0 && !s.bring_note && <p className="muted small">Nothing listed yet.</p>}
+        <div className="chips">
+          {data.items.map((it) => {
+            const mineItem = it.claimed_by === me;
+            const canToggle = !cancelled && (mineItem || (!it.claimed_by && onRoster) || (isCaptain && Boolean(it.claimed_by)));
+            const canRemove = !cancelled && (isCaptain || it.created_by === me);
+            return (
+              <span key={it.id} className={`chip ${mineItem ? 'mine' : it.claimed_by ? 'claimed' : ''}`}>
+                <button type="button" className="chip-label" disabled={busy || !canToggle}
+                  title={it.claimed_by ? (mineItem ? 'Tap to unclaim' : `${name(it.claimed_by)} is bringing this`) : 'Tap to say you’ll bring it'}
+                  onClick={() => act(() => rpc('claim_bring_item', { p_item: it.id, p_claim: !it.claimed_by }))}>
+                  {it.claimed_by ? '✓ ' : '+ '}{it.label}
+                  {it.claimed_by && <span className="who"> · {mineItem ? 'you' : name(it.claimed_by)}</span>}
+                </button>
+                {canRemove && <button type="button" aria-label={`Remove ${it.label}`} disabled={busy}
+                  onClick={() => (!it.claimed_by || confirm(`${name(it.claimed_by)} said they’d bring this. Remove it?`)) &&
+                    act(() => rpc('delete_bring_item', { p_item: it.id }))}>×</button>}
+              </span>
+            );
+          })}
         </div>
-        {data.eventDescription && <p className="event-desc small m0">{data.eventDescription}</p>}
-        <p className="muted">{fmtRange(s.starts_at, s.ends_at)}</p>
-        {s.details && <p className="pre">{s.details}</p>}
-        <p className="small muted">
-          {s.captain_count} captains · {s.passenger_capacity} passenger seats
-          {isCaptain && s.held_seats > 0 && ` · ${s.held_seats} held`} · 12 max aboard
-          {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
-        </p>
-        {isCaptain && !cancelled && (
-          <div className="row wrap gap-s">
-            <button className="secondary" onClick={() => navigate(`/sail/${s.id}/edit`)}>Edit</button>
-            <button className="danger" disabled={busy} onClick={() =>
-              confirm('Cancel this sail? Everyone on it will get an email.') && act(() => rpc('cancel_sail', { p_sail: s.id }))}>
-              Cancel sail
-            </button>
+        {onRoster && !cancelled && data.items.some((i) => !i.claimed_by) && (
+          <p className="muted small">Tap an item to say you’ll bring it.</p>
+        )}
+        {(onRoster || isCaptain) && !cancelled && (
+          <div className="stack-s" style={{ marginTop: '.75rem' }}>
+            <ChipInput chips={newItems} onChange={setNewItems}
+              placeholder={isCaptain ? 'Add to the list, e.g. Ice' : 'Add something you’ll bring…'} />
+            {newItems.length > 0 && (
+              <button className="secondary" disabled={busy} onClick={() => act(async () => {
+                // Passengers add things they're bringing; captains add things that are needed.
+                for (const label of newItems) await rpc('add_bring_item', { p_sail: s.id, p_label: label, p_claim: !isCaptain });
+                setNewItems([]);
+              })}>Add {newItems.length === 1 ? 'item' : `${newItems.length} items`}</button>
+            )}
           </div>
         )}
-      </section>
+      </Section>
+  );
+
+  return (
+    <div className={isCaptain ? 'stack captain-screen' : 'stack'}>
+      <a href="#/" className={isCaptain ? 'link captain-back' : 'link small'}>← All sails</a>
+      <ErrorNote error={error} onClose={() => setError(null)} />
+
+      {isCaptain ? (
+        <header className="captain-sail-heading">
+          <div>
+            <div className="row wrap gap-s">
+              {s.event_tag && <p className="m0"><strong>{s.event_tag}</strong>{data.eventDescription && `: ${data.eventDescription}`}</p>}
+              <span className="captain-view-label">Captain view</span>
+              {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
+            </div>
+            <h1>{s.title}</h1>
+            <p className="muted">{fmtRange(s.starts_at, s.ends_at)}
+              {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
+            </p>
+            {s.details && <p className="pre">{s.details}</p>}
+          </div>
+          {!cancelled && (
+            <div className="captain-actions">
+              <Button variant="secondary" onClick={() => navigate(`/sail/${s.id}/edit`)}>Edit sail</Button>
+              <Button variant="destructive" disabled={busy} onClick={() =>
+                confirm('Cancel this sail? Everyone on it will get an email.') && void act(() => rpc('cancel_sail', { p_sail: s.id }))}>
+                Cancel sail
+              </Button>
+            </div>
+          )}
+        </header>
+      ) : (
+        <section className="card">
+          <div className="row wrap gap-s">
+            <h2 className="m0">{s.title}</h2>
+            {s.event_tag && <span className="badge event">{s.event_tag}</span>}
+            {cancelled && <span className="badge warn">Cancelled</span>}
+          </div>
+          {data.eventDescription && <p className="event-desc small m0">{data.eventDescription}</p>}
+          <p className="muted">{fmtRange(s.starts_at, s.ends_at)}</p>
+          {s.details && <p className="pre">{s.details}</p>}
+          <p className="small muted">
+            {s.captain_count} captains · {s.passenger_capacity} passenger seats · 12 max aboard
+            {s.guest_limit > 0 && ` · up to ${s.guest_limit} guest${s.guest_limit === 1 ? '' : 's'} each`}
+          </p>
+        </section>
+      )}
 
       {notice && <div className="notice row between"><span>{notice}</span><button className="link" onClick={() => setNotice(null)}>Dismiss</button></div>}
 
-      {!cancelled && !past && (
+      {!cancelled && !past && (!isCaptain || !captaining) && (
         <section className="card my-status">
           {captaining ? (
             <>
@@ -240,7 +285,16 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </Section>
       )}
 
-      {!cancelled && <Section title="Weather"><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>}
+      {isCaptain && (
+        <CaptainSailManagement sail={s} crew={data.crew} confirmed={confirmed} waitlist={waitlist}
+          members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} guestNotes={data.guestNotes}
+          me={me} busy={busy} act={act}>
+          {weather}
+          {bringList}
+        </CaptainSailManagement>
+      )}
+
+      {!isCaptain && weather}
 
       {!cancelled && !past && (
         <Section title="Plan your day">
@@ -248,139 +302,37 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </Section>
       )}
 
-      <Section title="What to bring">
-        {s.bring_note && <p className="pre note">{s.bring_note}</p>}
-        {data.items.length === 0 && !s.bring_note && <p className="muted small">Nothing listed yet.</p>}
-        <div className="chips">
-          {data.items.map((it) => {
-            const mineItem = it.claimed_by === me;
-            const canToggle = !cancelled && (mineItem || (!it.claimed_by && onRoster) || (isCaptain && Boolean(it.claimed_by)));
-            const canRemove = !cancelled && (isCaptain || it.created_by === me);
-            return (
-              <span key={it.id} className={`chip ${mineItem ? 'mine' : it.claimed_by ? 'claimed' : ''}`}>
-                <button type="button" className="chip-label" disabled={busy || !canToggle}
-                  title={it.claimed_by ? (mineItem ? 'Tap to unclaim' : `${name(it.claimed_by)} is bringing this`) : 'Tap to say you’ll bring it'}
-                  onClick={() => act(() => rpc('claim_bring_item', { p_item: it.id, p_claim: !it.claimed_by }))}>
-                  {it.claimed_by ? '✓ ' : '+ '}{it.label}
-                  {it.claimed_by && <span className="who"> · {mineItem ? 'you' : name(it.claimed_by)}</span>}
-                </button>
-                {canRemove && <button type="button" aria-label={`Remove ${it.label}`} disabled={busy}
-                  onClick={() => (!it.claimed_by || confirm(`${name(it.claimed_by)} said they’d bring this. Remove it?`)) &&
-                    act(() => rpc('delete_bring_item', { p_item: it.id }))}>×</button>}
-              </span>
-            );
-          })}
-        </div>
-        {onRoster && !cancelled && data.items.some((i) => !i.claimed_by) && (
-          <p className="muted small">Tap an item to say you’ll bring it.</p>
-        )}
-        {(onRoster || isCaptain) && !cancelled && (
-          <div className="stack-s" style={{ marginTop: '.75rem' }}>
-            <ChipInput chips={newItems} onChange={setNewItems}
-              placeholder={isCaptain ? 'Add to the list, e.g. Ice' : 'Add something you’ll bring…'} />
-            {newItems.length > 0 && (
-              <button className="secondary" disabled={busy} onClick={() => act(async () => {
-                // Passengers add things they're bringing; captains add things that are needed.
-                for (const label of newItems) await rpc('add_bring_item', { p_sail: s.id, p_label: label, p_claim: !isCaptain });
-                setNewItems([]);
-              })}>Add {newItems.length === 1 ? 'item' : `${newItems.length} items`}</button>
-            )}
-          </div>
-        )}
-      </Section>
+      {!isCaptain && bringList}
 
-      <Section title={`Who’s going (${s.captain_count + confirmed.length}${isCaptain && s.held_seats ? ` + ${s.held_seats} held` : ''} of 12)`}>
-        {headsUp && <p className="heads-up">Heads up: {headsUp}</p>}
-        <h4>Captains</h4>
-        <ul className="list">
-          {data.crew.map((id) => (
-            <li key={id} className="row between">
-              <span>{name(id)}{id === me && ' (you)'}</span>
-              {isCaptain && !cancelled && <button className="small-btn link" disabled={busy}
-                onClick={() => confirm(`Remove ${name(id)} as a captain on this trip?`) &&
-                  act(() => rpc('set_captain_aboard', { p_sail: s.id, p_captain: id, p_aboard: false }))}>Remove</button>}
-            </li>
-          ))}
-        </ul>
-        {isCaptain && !cancelled && captainsNotAboard.length > 0 && (
-          <div className="row gap-s">
-            <select value={addCaptain} onChange={(e) => setAddCaptain(e.target.value)}>
-              <option value="">Add a captain…</option>
-              {captainsNotAboard.map((m) => <option key={m.id} value={m.id}>{displayName(m)}</option>)}
-            </select>
-            <button className="small-btn" disabled={!addCaptain || busy}
-              onClick={() => act(() => rpc('set_captain_aboard', { p_sail: s.id, p_captain: addCaptain, p_aboard: true })).then(() => setAddCaptain(''))}>Add</button>
-          </div>
-        )}
-
-        <h4>Passengers ({confirmed.length} of {s.passenger_capacity})</h4>
-        <ul className="list">
-          {confirmed.map((g) => (
-            <li key={g.id} className="row between">
-              <span>
+      {!isCaptain && (
+        <Section title={`Who’s going (${s.captain_count + confirmed.length} of 12)`}>
+          <h4>Captains</h4>
+          <ul className="list">
+            {data.crew.map((id) => <li key={id}>{name(id)}{id === me && ' (you)'}</li>)}
+          </ul>
+          <h4>Passengers ({confirmed.length} of {s.passenger_capacity})</h4>
+          <ul className="list">
+            {confirmed.map((g) => (
+              <li key={g.id}>
                 {who(g)}{g.user_id === me && ' (you)'}
                 {g.guest_name && <span className="muted small"> · guest of {g.host_user_id === me ? 'you' : name(g.host_user_id)}</span>}
                 {!g.guest_name && g.added_by && g.added_by !== g.user_id && <span className="muted small"> · invited</span>}
-                {isCaptain && g.confirmed_at && <span className="muted small"> · since {fmtDay(g.confirmed_at)}</span>}
-                {tags(g)}
-              </span>
-              {isCaptain && !cancelled && (
-                <span className="row gap-s">
-                  <button className="small-btn link" disabled={busy} onClick={() => act(() => rpc('move_to_waitlist', { p_signup: g.id }))}>Move to waitlist</button>
-                  <button className="small-btn link" disabled={busy}
-                    onClick={() => confirm(g.guest_name ? `Remove ${who(g)}?` : `Remove ${who(g)} from this sail? Any guests they brought are removed too.`) &&
-                      act(() => rpc(g.guest_name ? 'remove_guest' : 'remove_signup', { p_signup: g.id }))}>Remove</button>
-                </span>
-              )}
-            </li>
-          ))}
-          {confirmed.length === 0 && <li className="muted small">No passengers yet.</li>}
-        </ul>
-
-        {isCaptain && (
-          <>
-            <h4>Held seats ({s.held_seats})</h4>
-            <p className="muted small">Saved for captains to invite someone. Only captains see these. Releasing a hold gives it to the waitlist.</p>
-            {!cancelled && (
-              <div className="stack-s">
-                <div className="row gap-s wrap">
-                  <button className="small-btn" disabled={busy} onClick={() => act(() => rpc('add_hold', { p_sail: s.id }))}>+ Hold a seat</button>
-                  <button className="small-btn" disabled={busy || s.held_seats === 0} onClick={() => act(() => rpc('release_hold', { p_sail: s.id }))}>Release a hold</button>
-                </div>
-                {s.held_seats > 0 && (
-                  <div className="row gap-s">
-                    <select value={fillWith} onChange={(e) => setFillWith(e.target.value)}>
-                      <option value="">Give a held seat to…</option>
-                      {fillCandidates.map((m) => <option key={m.id} value={m.id}>{displayName(m)}</option>)}
-                    </select>
-                    <button className="small-btn" disabled={!fillWith || busy}
-                      onClick={() => act(() => rpc('fill_hold', { p_sail: s.id, p_user: fillWith })).then(() => setFillWith(''))}>Add</button>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-        <h4>Waitlist ({waitlist.length})</h4>
-        <ol className="list">
-          {waitlist.map((g) => (
-            <li key={g.id} className="row between">
-              <span>{who(g)}{g.user_id === me && ' (you)'}
+              </li>
+            ))}
+            {confirmed.length === 0 && <li className="muted small">No passengers yet.</li>}
+          </ul>
+          <h4>Waitlist ({waitlist.length})</h4>
+          <ol className="list">
+            {waitlist.map((g) => (
+              <li key={g.id}>
+                {who(g)}{g.user_id === me && ' (you)'}
                 {g.guest_name && <span className="muted small"> · guest of {g.host_user_id === me ? 'you' : name(g.host_user_id)}</span>}
-                {tags(g)}</span>
-              {isCaptain && !cancelled && (
-                <span className="row gap-s">
-                  <button className="small-btn link" disabled={busy} onClick={() => act(() => rpc('move_to_boat', { p_signup: g.id }))}>Move to boat</button>
-                  <button className="small-btn link" disabled={busy}
-                    onClick={() => act(() => rpc(g.guest_name ? 'remove_guest' : 'remove_signup', { p_signup: g.id }))}>Remove</button>
-                </span>
-              )}
-            </li>
-          ))}
-          {waitlist.length === 0 && <li className="muted small">Nobody waiting.</li>}
-        </ol>
-      </Section>
+              </li>
+            ))}
+            {waitlist.length === 0 && <li className="muted small">Nobody waiting.</li>}
+          </ol>
+        </Section>
+      )}
 
       {data.music && !cancelled && <MusicAboard music={data.music} />}
 
