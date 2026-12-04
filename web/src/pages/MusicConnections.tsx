@@ -3,6 +3,7 @@ import { rpc, supabase } from '../lib/supabase';
 import { navigate, useRoute } from '../lib/router';
 import { fmtDay } from '../lib/format';
 import type { ConnectService, MusicConnection, MusicImport } from '../lib/types';
+import { Button } from '../ui/controls';
 
 const NAMES: Record<ConnectService, string> = { spotify: 'Spotify', tidal: 'Tidal' };
 
@@ -86,28 +87,28 @@ export function MusicConnections({ userId }: { userId: string }) {
   if (!available || services.length === 0) return null;
 
   return (
-    <div className="stack-s">
-      <span className="small"><strong>Connected accounts</strong></span>
+    <div className="sailing-music-accounts stack-s">
+      <h3 className="m0">Connected accounts</h3>
       <p className="muted small m0">Import your top artists and songs instead of typing them. We only read; nothing is posted to your account.</p>
       {services.map((s) => {
         const c = conns.find((x) => x.service === s);
         const imp = imports.find((x) => x.service === s);
         return (
-          <div key={s} className="card-inset stack-s">
-            <div className="row between">
+          <div key={s} className={`card-inset stack-s${c ? ' sailing-music-connected' : ''}`}>
+            <div className="row between wrap">
               <span>
                 <strong>{NAMES[s]}</strong>
                 {c ? <span className="muted small"> · {c.display_name ?? 'connected'}{c.last_synced_at ? ` · updated ${fmtDay(c.last_synced_at)}` : ''}</span> : null}
               </span>
               {c ? (
-                <span className="row">
-                  <button type="button" className="small-btn link" disabled={busy !== null} onClick={() => resync(s)}>{busy === s ? 'Working…' : 'Update now'}</button>
-                  <button type="button" className="small-btn link" disabled={busy !== null} onClick={() => disconnect(s)}>Disconnect</button>
+                <span className="row wrap">
+                  <Button variant="ghost" disabled={busy !== null} onClick={() => resync(s)}>{busy === s ? 'Working…' : 'Update now'}</Button>
+                  <Button variant="ghost" disabled={busy !== null} onClick={() => disconnect(s)}>Disconnect</Button>
                 </span>
               ) : (
-                <button type="button" className="secondary" disabled={busy !== null || !available[s]} onClick={() => connect(s)}>
+                <Button variant="secondary" disabled={busy !== null || !available[s]} onClick={() => connect(s)}>
                   {busy === s ? 'Opening…' : `Connect ${NAMES[s]}`}
-                </button>
+                </Button>
               )}
             </div>
             {!c && s === 'spotify' && <p className="muted small m0">Spotify only lets a few people use small apps like this one, so ask Tom to add your Spotify email first.</p>}

@@ -2,13 +2,25 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { fmtDay, fmtTime } from '../lib/format';
+import { fmtDay, fmtRange, fmtTime } from '../lib/format';
 import type { Forecast, Sail, Signup } from '../lib/types';
 import { ErrorNote, useLoader, WeatherBadge } from '../components';
+import { Button, ToggleChip } from '../ui/controls';
+import { SeatStrip, StatusBadge } from '../ui/seating';
+import '../styles/passenger.css';
+
+const filters = [
+  ['all', 'All'],
+  ['events', 'Special events'],
+  ['mine', 'My sails'],
+] as const;
+
+type Filter = typeof filters[number][0];
 
 export default function SailList() {
   const { profile, isCaptain } = useSession();
   const [showPast, setShowPast] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
 
   const { data, error, setError } = useLoader(async () => {
     const now = new Date().toISOString();
@@ -31,55 +43,150 @@ export default function SailList() {
     };
   }, [profile?.id, showPast]);
 
-  return (
-    <div className="stack">
-      <div className="page-head">
-        <h2>{showPast ? 'Past sails' : 'Upcoming sails'}</h2>
-        {isCaptain && <button className="primary" onClick={() => navigate('/new')}>+ Add sail</button>}
-      </div>
-      <ErrorNote error={error} onClose={() => setError(null)} />
+  const sails = data?.sails ?? [];
+  const next = !showPast ? sails.find((sail) => sail.status !== 'cancelled'
+    && (data?.mine.get(sail.id)?.status === 'confirmed' || data?.crewing.has(sail.id))) : undefined;
+  const visible = sails.filter((sail) => {
+    if (filter === 'events') return Boolean(sail.event_tag);
+    if (filter === 'mine') return Boolean(data?.mine.has(sail.id) || data?.crewing.has(sail.id));
+    return sail.id !== next?.id;
+  });
 
-      {data && data.sails.length === 0 && (
-        <div className="card muted">{showPast ? 'No past sails yet.' : 'No sails posted yet. You’ll get an email when one is added.'}</div>
+  return (
+    <div className="sailing-list stack">
+      <ErrorNote error={error} onClose={() => setError(null)} />
+      <div className="page-head">
+        <h1 className="m0">{showPast ? 'Past sails' : 'Upcoming sails'}</h1>
+        {isCaptain && <Button onClick={() => navigate('/new')}>+ Add sail</Button>}
+      </div>
+
+      {next && data && (
+        <a href={`#/sail/${next.id}`} className="card sailing-next">
+          <div className="row between wrap">
+            <span className="sailing-next-label">Your next sail</span>
+            <StatusBadge tone="good">{data.crewing.has(next.id) ? 'You’re captaining' : 'You’re aboard'}</StatusBadge>
+          </div>
+          <div>
+            <h2>{next.title}</h2>
+            <time dateTime={next.starts_at}>{fmtRange(next.starts_at, next.ends_at)}</time>
+          </div>
+          <SailEvent tag={next.event_tag} description={next.event_tag ? data.eventInfo.get(next.event_tag) : null} />
+          <SailOccupancy sail={next} crewing={data.crewing.has(next.id)} confirmed={data.mine.get(next.id)?.status === 'confirmed'} onDark />
+          <div className="row between wrap sailing-next-footer">
+            <WeatherBadge startsAt={next.starts_at} f={data.forecasts.get(next.id)} />
+            <span>Details →</span>
+          </div>
+        </a>
       )}
 
-      {data?.sails.map((s) => {
-        const mine = data.mine.get(s.id);
-        const crewing = data.crewing.has(s.id);
-        const open = Math.max(0, s.passenger_capacity - s.confirmed_count);
-        const cancelled = s.status === 'cancelled';
-        return (
-          <a key={s.id} href={`#/sail/${s.id}`} className={`card sail-card ${cancelled ? 'cancelled' : ''}`}>
-            <div className="date-block">
-              <span className="dow">{fmtDay(s.starts_at).split(',')[0]}</span>
-              <span className="dom">{new Date(s.starts_at).toLocaleDateString('en-US', { timeZone: 'America/Chicago', day: 'numeric' })}</span>
-              <span className="mon">{new Date(s.starts_at).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short' })}</span>
-            </div>
-            <div className="sail-main">
-              <div className="row wrap gap-s">
-                <strong>{s.title}</strong>
-                {s.event_tag && <span className="badge event">{s.event_tag}</span>}
-                {cancelled && <span className="badge warn">Cancelled</span>}
-              </div>
-              {s.event_tag && data.eventInfo.get(s.event_tag) && <div className="small event-desc">{data.eventInfo.get(s.event_tag)}</div>}
-              <div className="muted small">{fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}</div>
-              <div className="row wrap gap-s small">
-                {!cancelled && <span>{open > 0 ? `${open} of ${s.passenger_capacity} seats open` : `Full · ${s.waitlist_count} waiting`}</span>}
-                {!cancelled && <WeatherBadge startsAt={s.starts_at} f={data.forecasts.get(s.id)} />}
-              </div>
-            </div>
-            <div className="sail-status">
-              {crewing && <span className="badge good">Captain</span>}
-              {mine?.status === 'confirmed' && <span className="badge good">You’re on</span>}
-              {mine?.status === 'waitlist' && <span className="badge calm">Waitlist</span>}
-            </div>
-          </a>
-        );
-      })}
+      {data && sails.length > 0 && (
+        <div className="chips" role="group" aria-label="Filter sails">
+          {filters.map(([key, label]) => (
+            <ToggleChip key={key} selected={filter === key} onClick={() => setFilter(key)}>{label}</ToggleChip>
+          ))}
+        </div>
+      )}
 
-      <button className="link" onClick={() => setShowPast(!showPast)}>
+      {data && sails.length === 0 && (
+        <p className="card muted">{showPast ? 'No past sails yet.' : 'No sails posted yet. You’ll get an email when one is added.'}</p>
+      )}
+      {data && sails.length > 0 && visible.length === 0 && (
+        <p className="card muted">{filter === 'all' ? 'No other upcoming sails.' : 'No sails match this filter.'}</p>
+      )}
+
+      {data && visible.length > 0 && (
+        <>
+          <ul className="sailing-tickets" aria-label={showPast ? 'Past sails' : 'Upcoming sails'}>
+            {visible.map((sail) => (
+              <li key={sail.id}>
+                <SailTicket sail={sail} mine={data.mine.get(sail.id)} crewing={data.crewing.has(sail.id)}
+                  forecast={data.forecasts.get(sail.id)} description={sail.event_tag ? data.eventInfo.get(sail.event_tag) : null} />
+              </li>
+            ))}
+          </ul>
+          <ul className="sailing-legend" aria-label="Seat legend">
+            <li><span className="sailing-key-captain" aria-hidden="true" />Captains</li>
+            <li><span className="sailing-key-passenger" aria-hidden="true" />Passengers and guests</li>
+            <li><span className="sailing-key-you" aria-hidden="true">✓</span>Your seat</li>
+            <li><span className="sailing-key-vacant" aria-hidden="true" />Unoccupied seats</li>
+          </ul>
+        </>
+      )}
+
+      <Button variant="ghost" className="sailing-past" onClick={() => { setShowPast(!showPast); setFilter('all'); }}>
         {showPast ? '← Back to upcoming sails' : 'Show past sails'}
-      </button>
+      </Button>
+    </div>
+  );
+}
+
+function SailEvent({ tag, description }: { tag: string | null; description?: string | null }) {
+  if (!tag) return null;
+  return <p className="sailing-event m0"><strong>{tag}{description ? ':' : ''}</strong>{description && ` ${description}`}</p>;
+}
+
+function SailTicket({ sail, mine, crewing, forecast, description }: {
+  sail: Sail;
+  mine?: Signup;
+  crewing: boolean;
+  forecast?: Forecast;
+  description?: string | null;
+}) {
+  const date = new Date(sail.starts_at);
+  const tz = { timeZone: 'America/Chicago' };
+  const cancelled = sail.status === 'cancelled';
+  const open = Math.max(0, sail.passenger_capacity - sail.confirmed_count);
+
+  return (
+    <a href={`#/sail/${sail.id}`} className="card sailing-ticket">
+      <div className="sailing-ticket-date" aria-hidden="true">
+        <span>{fmtDay(sail.starts_at).split(',')[0]}</span>
+        <strong>{date.toLocaleDateString('en-US', { ...tz, day: 'numeric' })}</strong>
+        <span>{date.toLocaleDateString('en-US', { ...tz, month: 'short' })}</span>
+      </div>
+      <div className="sailing-ticket-body">
+        <div className="row between wrap">
+          <h2 className="m0">{sail.title}</h2>
+          {cancelled ? <StatusBadge tone="warn">Cancelled</StatusBadge>
+            : crewing ? <StatusBadge tone="good">You’re captaining</StatusBadge>
+            : mine?.status === 'confirmed' ? <StatusBadge tone="good">You’re aboard</StatusBadge>
+            : mine?.status === 'waitlist' && <StatusBadge tone="calm">Waitlist</StatusBadge>}
+        </div>
+        <time className="muted small" dateTime={sail.starts_at}>
+          <span className="sr-only">{fmtDay(sail.starts_at)} · </span>{fmtTime(sail.starts_at)}–{fmtTime(sail.ends_at)}
+        </time>
+        <SailEvent tag={sail.event_tag} description={description} />
+        {!cancelled && (
+          <SailOccupancy sail={sail} crewing={crewing} confirmed={mine?.status === 'confirmed'} />
+        )}
+        {!cancelled && (
+          <div className="row between wrap sailing-ticket-footer">
+            <span className={open > 0 ? 'sailing-ticket-open' : 'sailing-ticket-full'}>
+              {open > 0 ? `${open} of ${sail.passenger_capacity} seats open` : `Full · ${sail.waitlist_count} waiting`}
+              {open > 0 && sail.guest_limit > 0 && <span className="muted"> · up to {sail.guest_limit} guest{sail.guest_limit === 1 ? '' : 's'}</span>}
+            </span>
+            <WeatherBadge startsAt={sail.starts_at} f={forecast} />
+          </div>
+        )}
+      </div>
+    </a>
+  );
+}
+
+function SailOccupancy({ sail, crewing, confirmed = false, onDark = false }: {
+  sail: Sail;
+  crewing: boolean;
+  confirmed?: boolean;
+  onDark?: boolean;
+}) {
+  const seats = [
+    ...Array.from({ length: sail.captain_count }, (_, index) => ({ kind: 'captain' as const, you: crewing && index === 0 })),
+    ...Array.from({ length: sail.confirmed_count }, (_, index) => ({ kind: 'passenger' as const, you: confirmed && index === 0 })),
+  ];
+  return (
+    <div className="sailing-occupancy">
+      <span className="sr-only">{sail.captain_count + sail.confirmed_count} of 12 seats occupied</span>
+      <div aria-hidden="true"><SeatStrip seats={seats} onDark={onDark} /></div>
     </div>
   );
 }

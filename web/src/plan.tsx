@@ -44,7 +44,7 @@ export function PlanYourDay({ sail, forecast, eventDescription }: {
           {ev && <ul>{ev.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       )}
-      <a href="#/faq" className="small">Read the full FAQ</a>
+      <a href="#/faq" className="link small">Read the full FAQ</a>
     </div>
   );
 }
