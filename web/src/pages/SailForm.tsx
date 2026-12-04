@@ -80,7 +80,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const [lat, lon] = coordinates.map(Number);
         if (coordinates.length !== 2 || coordinates.some((value) => !value)
           || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) {
-          throw new Error('Enter the map pin as latitude, longitude (for example 41.875933, -87.610233).');
+          throw new Error('Enter the map pin as latitude, longitude (for example 41.8535, -87.6102167).');
         }
         latitude = lat;
         longitude = lon;
@@ -155,7 +155,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         </FormField>
         {location.trim() && <FormField label="Map pin (optional)" hint="Paste latitude, longitude from a map to show a preview of the exact spot.">
           {(control) => <input {...control} value={mapPin} onChange={(event) => setMapPin(event.target.value)}
-            placeholder="41.875933, -87.610233" />}
+            placeholder="41.8535, -87.6102167" />}
         </FormField>}
       </Section>
 
