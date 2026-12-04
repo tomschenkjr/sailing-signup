@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import type { MusicService, PreferenceOption, ProfileMusic } from '../lib/types';
-import { ChipInput } from '../components';
+import { ChipInput, ErrorNote } from '../components';
 import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
 import { Avatar } from '../ui/seating';
 import '../styles/passenger.css';
@@ -10,6 +10,11 @@ import { MusicConnections } from './MusicConnections';
 
 const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
 const SERVICES: [MusicService, string][] = [['tidal', 'Tidal'], ['spotify', 'Spotify'], ['apple_music', 'Apple Music'], ['other', 'Other']];
+
+function profileSnapshot(name: string, phone: string, notify: Record<string, boolean>, picked: Set<string>,
+  genres: string[], artists: string[], songs: string[], service: string, serviceUrl: string) {
+  return JSON.stringify([name.trim(), phone.trim(), notify, [...picked].sort(), genres, artists, songs, service, serviceUrl.trim()]);
+}
 
 export default function ProfilePage() {
   const { profile, reloadProfile } = useSession();
@@ -28,35 +33,61 @@ export default function ProfilePage() {
   const [songs, setSongs] = useState<string[]>([]);
   const [service, setService] = useState<MusicService | ''>('');
   const [serviceUrl, setServiceUrl] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  const [didSave, setDidSave] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
+  const profileId = profile?.id;
+
   useEffect(() => {
-    supabase.from('preference_options').select('id, label').order('label')
-      .then(({ data }) => setOptions((data ?? []) as PreferenceOption[]));
-    if (profile) {
-      supabase.from('profile_preferences').select('option_id').eq('user_id', profile.id)
-        .then(({ data }) => setPicked(new Set((data ?? []).map((r: { option_id: string }) => r.option_id))));
-      supabase.from('profile_music').select('*').eq('user_id', profile.id).maybeSingle()
-        .then(({ data }) => {
-          const m = data as ProfileMusic | null;
-          if (!m) return;
-          setGenres(m.genres); setArtists(m.artists); setSongs(m.songs);
-          setService(m.service ?? ''); setServiceUrl(m.service_url ?? '');
-        });
+    if (!profileId) return;
+    let active = true;
+    async function load() {
+      const [preferences, selection, music] = await Promise.all([
+        supabase.from('preference_options').select('id, label').order('label'),
+        supabase.from('profile_preferences').select('option_id').eq('user_id', profileId),
+        supabase.from('profile_music').select('*').eq('user_id', profileId).maybeSingle(),
+      ]);
+      if (!active) return;
+      const failure = preferences.error ?? selection.error ?? music.error;
+      if (failure) {
+        setError(failure.message);
+        return;
+      }
+
+      const chosen = new Set((selection.data ?? []).map((row) => row.option_id as string));
+      const m = music.data as ProfileMusic | null;
+      setOptions((preferences.data ?? []) as PreferenceOption[]);
+      setPicked(chosen);
+      setGenres(m?.genres ?? []);
+      setArtists(m?.artists ?? []);
+      setSongs(m?.songs ?? []);
+      setService(m?.service ?? '');
+      setServiceUrl(m?.service_url ?? '');
+      setSavedSnapshot(profileSnapshot(name, phone, notify, chosen, m?.genres ?? [], m?.artists ?? [],
+        m?.songs ?? [], m?.service ?? '', m?.service_url ?? ''));
     }
-  }, [profile]);
+    void load();
+    return () => { active = false; };
+  }, [profileId, loadAttempt]);
+
+  const currentSnapshot = profileSnapshot(name, phone, notify, picked, genres, artists, songs, service, serviceUrl);
+  const changed = savedSnapshot !== null && savedSnapshot !== currentSnapshot;
+  const saved = didSave && !changed && !busy && !error;
 
   const toggle = (id: string) => {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id); else next.add(id);
     setPicked(next);
-    setMsg(null);
   };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!changed || busy) return;
     setBusy(true);
+    setError(null);
     try {
       await rpc('update_my_profile', {
         p_full_name: name, p_phone: phone,
@@ -69,9 +100,22 @@ export default function ProfilePage() {
         p_service: service || null, p_service_url: serviceUrl.trim() || null,
       });
       await reloadProfile();
-      setMsg('Saved ✓');
-    } catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
+      setSavedSnapshot(currentSnapshot);
+      setDidSave(true);
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
+
+  if (savedSnapshot === null) {
+    return <div className="sailing-profile stack">
+      <h1>Profile</h1>
+      {error
+        ? <><p className="error-text" role="alert">{error}</p><Button onClick={() => {
+          setError(null);
+          setLoadAttempt(loadAttempt + 1);
+        }}>Retry loading profile</Button></>
+        : <p role="status">Loading profile…</p>}
+    </div>;
+  }
 
   return (
     <div className="sailing-profile stack">
@@ -112,7 +156,7 @@ export default function ProfilePage() {
               const on = genres.some((x) => x.toLowerCase() === g.toLowerCase());
               return (
                 <ToggleChip key={g} selected={on}
-                  onClick={() => { setGenres(on ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...genres, g]); setMsg(null); }}>
+                  onClick={() => { setGenres(on ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...genres, g]); }}>
                   {g}
                 </ToggleChip>
               );
@@ -155,8 +199,11 @@ export default function ProfilePage() {
             </ToggleSwitch>
           ))}
         </section>
-        <Button type="submit" busy={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-        {msg && <p className="small" role="status">{msg}</p>}
+        <Button type="submit" busy={busy} disabled={!changed} className={saved ? 'sailing-profile-saved' : undefined}>
+          {busy ? 'Saving…' : saved ? 'Saved ✓' : 'Save changes'}
+        </Button>
+        {saved && <p className="small" role="status">Profile saved.</p>}
+        {error && <ErrorNote error={error} onClose={() => setError(null)} />}
       </form>
       <Button variant="secondary" onClick={() => supabase.auth.signOut()}>Sign out</Button>
     </div>
