@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { appUrl, supabase } from '../lib/supabase';
+import { Button, FormField } from '../ui/controls';
+import '../styles/other.css';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -32,30 +34,36 @@ export default function Login() {
 
   return (
     <main className="center">
-      <div className="card login">
-        <h1>⛵ Sailing Signup</h1>
-        <p className="muted">Sign in to see upcoming sails and save your spot.</p>
+      <div className="card login auth-card">
+        <header>
+          <h1>Sailing Signup</h1>
+          <p className="muted">Sign in to see upcoming sails and save your spot.</p>
+        </header>
 
         {!sent ? (
           <form onSubmit={sendLink} className="stack">
-            <label>Email<input type="email" required autoComplete="email" value={email}
-              onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
-            <button className="primary" disabled={busy}>Email me a sign-in link</button>
+            <FormField label="Email">
+              {(props) => <input {...props} type="email" required autoComplete="email" value={email}
+                onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}
+            </FormField>
+            <Button type="submit" busy={busy}>Email me a sign-in link</Button>
           </form>
         ) : (
           <form onSubmit={verify} className="stack">
             <p>Check <strong>{email}</strong>. Tap the link in the email, or enter the code here
               (handy if the email opened on another device).</p>
-            <label>Code<input inputMode="numeric" autoComplete="one-time-code" value={code}
-              onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" /></label>
-            <button className="primary" disabled={busy || code.trim().length < 6}>Sign in</button>
-            <button type="button" className="link" onClick={() => setSent(false)}>Use a different email</button>
+            <FormField label="Code">
+              {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
+                onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" />}
+            </FormField>
+            <Button type="submit" busy={busy} disabled={code.trim().length < 6}>Sign in</Button>
+            <Button variant="ghost" onClick={() => setSent(false)}>Use a different email</Button>
           </form>
         )}
 
         <div className="divider"><span>or</span></div>
-        <button className="secondary wide" onClick={google}>Continue with Google</button>
-        {error && <p className="error-text">{error}</p>}
+        <Button variant="secondary" className="wide" onClick={google}>Continue with Google</Button>
+        {error && <p className="error-text" role="alert">{error}</p>}
       </div>
     </main>
   );

@@ -1,0 +1,124 @@
+.other-page {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.other-page h1,
+.auth-card h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.45rem + 1.2vw, 2.125rem);
+  overflow-wrap: anywhere;
+}
+
+.other-page .card > h2 {
+  margin: 0 0 .55rem;
+  font-size: 1.2rem;
+}
+
+.other-page [id^="faq-"] {
+  scroll-margin-top: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .other-page [id^="faq-"] {
+    scroll-margin-top: calc(64px + env(safe-area-inset-top) + 1rem);
+  }
+}
+
+.faq-entry + .faq-entry,
+.other-page .faq-event + .faq-event {
+  border-top: 1px solid var(--line-soft);
+}
+
+.faq-question summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 44px;
+  padding-block: .45rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.faq-question summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question summary::after {
+  content: '';
+  flex: 0 0 auto;
+  width: .4rem;
+  height: .4rem;
+  margin-inline-end: .2rem;
+  border-bottom: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.faq-question[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.faq-question p {
+  margin: 0 0 .6rem;
+  color: var(--ink-2);
+}
+
+.faq-event-topics {
+  margin-bottom: .65rem;
+}
+
+.other-page .faq-event {
+  padding: .65rem 0;
+  border-top: 0;
+  color: var(--ink-2);
+}
+
+.other-page .faq-event h3 {
+  color: var(--navy);
+}
+
+.other-page .captain-announcement {
+  background: var(--calm-bg);
+}
+
+.captain-announcement .muted {
+  color: var(--calm);
+}
+
+.other-page article .pre,
+.auth-card p {
+  overflow-wrap: anywhere;
+}
+
+.card.auth-card {
+  display: grid;
+  gap: .9rem;
+  padding: clamp(1rem, 3.5vw, 1.65rem);
+}
+
+.auth-card p,
+.auth-card .divider {
+  margin: 0;
+}
+
+.auth-card header {
+  display: grid;
+  gap: .45rem;
+}
+
+.auth-card .link {
+  text-align: center;
+}
+
+.auth-card .auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.faq-editor,
+.faq-editor-actions {
+  margin-block: .35rem .75rem;
+}

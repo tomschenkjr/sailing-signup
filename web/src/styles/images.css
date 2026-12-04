@@ -1,0 +1,19 @@
+.stored-image {
+  margin: .65rem 0;
+}
+
+.stored-image a,
+.stored-image img {
+  display: block;
+  border-radius: var(--control-radius);
+}
+
+.stored-image img {
+  width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+  background: var(--canvas);
+}
+
+.stored-image figcaption { margin-top: .3rem; }
+.image-upload { margin-block: .55rem; }

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts · Emails</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.mail{background:#fff;border:1px solid #DED5C0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.chrome{padding:12px 16px;border-bottom:1px solid #ECE5D6;background:#FBF8F1;font-size: 13px;color:#5E6B73;display:flex;flex-direction:column;gap:3px}
+.chrome b{color:#15324A;font-size: 15px}
+.kind{align-self:flex-start;font-size: 12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#E3EBF1;color:#15324A;margin-bottom:4px}
+.brand{background:#15324A;color:#fff;padding:14px 22px;font:600 18px 'Newsreader', Georgia, serif}
+.body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.55;color:#15324A}
+.body h2{margin:0;font:600 24px 'Newsreader', Georgia, serif;color:#15324A;line-height:1.25}
+.body p{margin:0}
+.fact{background:#F6F1E6;border-radius:10px;padding:12px 14px;font-size: 15px;line-height:1.6}
+.cta{display:inline-block;align-self:flex-start;background:#E9A71A;color: #15324A;font-weight:600;font-size:15px;padding:12px 18px;border-radius:10px;text-decoration:none}
+.cta2{display:inline-block;align-self:flex-start;border:1.5px solid #15324A;color:#15324A;font-weight:600;font-size:15px;padding:10px 16px;border-radius:10px;text-decoration:none}
+.foot{padding:12px 22px 16px;border-top:1px solid #ECE5D6;font-size: 13px;line-height:1.5;color:#7A8288}
+.foot a{color:#5E6B73}
+.ev{font-size: 13px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FBEFD0;color:#7A5500;align-self:flex-start}
+.msg{border-left:3px solid #DED5C0;padding:2px 0 2px 12px;font-size: 15px}
+.msg b{display:block;font-size: 13px;color:#5E6B73}
+</style>
+</helmet>
+<div style="width: 1840px; box-sizing: border-box; background: #ECE5D6; font-family: 'Newsreader', Georgia, serif; color: #15324A; padding: 32px; display: grid; grid-template-columns: repeat(4, 428px); gap: 28px; align-items: start">
+
+  <!-- 1. New sail -->
+  <article class="mail">
+    <div class="chrome"><span class="kind">New sails · email</span><b>New sail: Sat, Jun 12 · Boatmakase</b><span>From Sailing signup &lt;sails@…&gt; · to Priya</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>A new sail is up: Sat, Jun 12</h2>
+      <div class="fact">5:30 – 8:30 PM<br>Monroe Harbor, Dock C<br>7 passenger seats · up to 2 guests each</div>
+      <p><strong>Boatmakase:</strong> Fresh sushi. Jenn makes an omakase-style spread once we’re anchored.</p>
+      <a class="cta" href="#">Sign up</a>
+      <p style="font-size: 14px; color: #5E6B73">Seats are first come, first served. If it fills, you’ll join the waitlist.</p>
+    </div>
+    <div class="foot">You get this because “New sails” is on in your alerts. <a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 2. Off the waitlist -->
+  <article class="mail">
+    <div class="chrome"><span class="kind" style="background: #E3EEDB; color: #2F5A22">My seat · email</span><b>You’re on the boat for Sat, Jun 12</b><span>From Sailing signup · to Sam</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>A seat opened up, and it’s yours</h2>
+      <p>You were first on the waitlist for <strong>Sat, Jun 12, 5:30 PM</strong>, and you now have a seat.</p>
+      <div class="fact">Monroe Harbor, Gate 3 → Dock C<br>Be at the gate by 5:15 PM</div>
+      <a class="cta" href="#">See the sail</a>
+      <a class="cta2" href="#">I can’t make it</a>
+      <p style="font-size: 14px; color: #5E6B73">If you can’t go, tap “I can’t make it” so the next person gets the seat.</p>
+    </div>
+    <div class="foot">“My seat” alerts: when you get on the boat, move to the waitlist or a captain changes your seat. <a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 3. Sail-day reminder -->
+  <article class="mail">
+    <div class="chrome"><span class="kind" style="background: #FBF3DE; color: #7A5500">Reminder · email</span><b>Today: sail at 5:30 PM, Monroe Harbor</b><span>From Sailing signup · to Priya · 9:00 AM</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>Sailing today at 5:30</h2>
+      <div class="fact" style="background: #E3EEDB"><strong style="color: #2F5A22">Good sailing</strong> · 10–15 kt · waves 1–2 ft · 72°</div>
+      <div class="fact">Gate 3 by 5:15 PM · <a href="#" style="color: #15324A">Map</a><br>Wear soft-soled shoes and bring a layer<br>You’re bringing: <strong>Rosé</strong><br>Your guest: Ann Lee</div>
+      <a class="cta" href="#">Open the sail</a>
+      <a class="cta2" href="#">Can’t make it</a>
+    </div>
+    <div class="foot">Reminders go out at 9:00 AM on sail day. <a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 4. Announcement -->
+  <article class="mail">
+    <div class="chrome"><span class="kind" style="background: #E3EBF1; color: #2C5A7E">Announcement · email</span><b>Fireworks sails are posted for Jul 4</b><span>From Tom via Sailing signup · to everyone</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <p style="font-size: 14px; color: #5E6B73; font-weight: 600">Tom · Captain</p>
+      <h2>Fireworks sails are posted for Jul 4</h2>
+      <p>We’ll head out at 7:30 and anchor off Navy Pier for the show. Seats go fast; the waitlist is first come, first served.</p>
+      <a class="cta" href="#">See Jul 4 sails</a>
+    </div>
+    <div class="foot">Announcements from the captains. <a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 5. Boat chat digest -->
+  <article class="mail">
+    <div class="chrome"><span class="kind">Boat chat · email</span><b>3 new messages · Sat, Jun 12 sail</b><span>From Sailing signup · to Priya · sent at most once an hour</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>New in the boat chat</h2>
+      <div class="msg"><b>Tom · Captain · 9:12 AM</b>Wind looks great. Bring a layer for the ride back.</div>
+      <div class="msg"><b>Marcus · 9:30 AM</b>Grabbing ice on the way, anyone need anything?</div>
+      <div class="msg"><b>Dana · 10:05 AM</b>Can I park at the Lakeside garage?</div>
+      <a class="cta" href="#">Reply in the app</a>
+    </div>
+    <div class="foot">Chat emails are batched so you don’t get one per message. <a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 6. Moved by captain -->
+  <article class="mail">
+    <div class="chrome"><span class="kind" style="background: #FBF1CF; color: #6E5200">My seat · email</span><b>Your seat changed for Sun, Jun 27</b><span>From Sailing signup · to Chris</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>You’re now on the waitlist for Sun, Jun 27</h2>
+      <p>Tom moved you to the waitlist to make room for a captain. You’re <strong>#1</strong>, so you’ll get the next seat that opens, and we’ll tell you right away.</p>
+      <a class="cta" href="#">See the sail</a>
+      <a class="cta2" href="#">Leave the waitlist</a>
+    </div>
+    <div class="foot"><a href="#">Change alerts</a></div>
+  </article>
+
+  <!-- 7. Cancelled -->
+  <article class="mail">
+    <div class="chrome"><span class="kind" style="background: #FBE3DD; color: #A23A1D">Cancelled · email</span><b>Cancelled: Sat, Jul 17 sail</b><span>From Sailing signup · to everyone signed up or waiting</span></div>
+    <div class="brand">Sailing signup</div>
+    <div class="body">
+      <h2>The Sat, Jul 17 sail is cancelled</h2>
+      <p><strong>Tom’s note:</strong> Small-craft advisory with 5–7 ft waves. Not a day for guests on the lake.</p>
+      <p>Your seat and your guests’ seats are released. Nothing else to do.</p>
+      <a class="cta" href="#">See other sails</a>
+    </div>
+    <div class="foot">Cancellations always go out, whatever your alert settings.</div>
+  </article>
+
+  <!-- 8. Account -->
+  <div style="display: flex; flex-direction: column; gap: 28px">
+    <article class="mail">
+      <div class="chrome"><span class="kind">Account · email</span><b>You’re approved. Welcome aboard</b><span>From Sailing signup · to Alex</span></div>
+      <div class="brand">Sailing signup</div>
+      <div class="body">
+        <h2>Welcome aboard, Alex</h2>
+        <p>Tom approved your account. You can now sign up for sails and bring up to 2 guests.</p>
+        <a class="cta" href="#">See upcoming sails</a>
+        <a href="#" style="color: #15324A; font-weight: 600; font-size: 15px">Set your alerts and preferences</a>
+      </div>
+    </article>
+    <article class="mail">
+      <div class="chrome"><span class="kind" style="background: #15324A; color: #fff">Captains only · email</span><b>1 person is waiting for approval</b><span>From Sailing signup · to captains</span></div>
+      <div class="body">
+        <p><strong>Alex Chen</strong> (alex.chen@example.com) asked to join yesterday.</p>
+        <a class="cta" href="#">Review in the Captains menu</a>
+      </div>
+    </article>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1840,"height":1500}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

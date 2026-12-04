@@ -30,6 +30,8 @@ jobs:
         run: node tests/weather/verdict.test.mjs
       - name: Music provider tests
         run: node tests/music/providers.test.mjs
+      - name: Notification and sign-in email tests
+        run: node --test tests/notifications/email.test.mjs
       - name: MCP server compiles
         working-directory: mcp
         run: npm ci && npm run build

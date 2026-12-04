@@ -21,6 +21,19 @@ create function auth.uid() returns uuid language sql stable as $$
 grant execute on function auth.uid() to authenticated, anon, service_role, app_owner;
 grant select, references, trigger on auth.users to app_owner;
 alter table auth.users owner to app_owner;
+-- The Storage service normally owns these relations. Model only the columns
+-- the application migration and policies need for PGlite tests.
+create schema storage authorization app_owner;
+grant usage on schema storage to authenticated;
+create table storage.buckets (
+  id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+);
+create table storage.objects (bucket_id text, name text, primary key (bucket_id, name));
+alter table storage.buckets owner to app_owner;
+alter table storage.objects owner to app_owner;
+alter table storage.objects enable row level security;
+grant select, insert, delete on storage.objects to authenticated;
+
 `);
 const dir = new URL('../../supabase/migrations/', import.meta.url);
 await db.exec(`set role app_owner`);
@@ -373,5 +386,115 @@ assertEq({ sade: sm2.artists.find((a) => a.name.toLowerCase() === 'sade')?.count
 await as('p9'); await q(`select disconnect_music('spotify')`);
 await db.exec(`reset role`);
 assertEq((await q(`select count(*)::int c from music_imports where user_id=$1`, [ids.p9])).rows[0].c, 0, '#14 disconnecting removes imported favourites');
+
+// #18: only approved members can read FAQ answers, only captains can edit.
+await db.exec('set role authenticated');
+await as('p12');
+assertEq((await q('select count(*)::int as total from faq_questions')).rows[0].total, 0, 'pending user cannot read FAQ');
+await as('p1');
+const faqParking = (await q("select id, answer from faq_questions where section = 'dock' and anchor = 'parking'")).rows[0];
+assertEq(Boolean(faqParking?.answer), true, 'approved member sees seeded FAQ with stable anchors');
+await expectErr("select save_faq_question(gen_random_uuid(), 'dock', 'Test', 'Test')", [], 'passenger cannot edit FAQ');
+await expectErr('select delete_faq_question($1)', [faqParking.id], 'passenger cannot delete a FAQ question');
+await expectErr("update faq_questions set answer = 'Changed'", [], 'FAQ writes require an RPC');
+await as('s1');
+await q("select save_faq_question($1, 'dock', 'Parking?', 'Meet at the garage.')", [faqParking.id]);
+assertEq((await q('select question, answer, anchor from faq_questions where id = $1', [faqParking.id])).rows[0],
+  { question: 'Parking?', answer: 'Meet at the garage.', anchor: 'parking' }, 'captain edits without changing the FAQ link');
+const faqNew = (await q('select gen_random_uuid() as id')).rows[0].id;
+await q("select save_faq_question($1, 'boat', 'New question?', 'New answer.')", [faqNew]);
+await q("select save_faq_question($1, 'boat', 'New question?', 'New answer.')", [faqNew]);
+assertEq((await q('select count(*)::int as total from faq_questions where id = $1', [faqNew])).rows[0].total, 1,
+  'replaying a new FAQ save keeps one question');
+await q('select delete_faq_question($1)', [faqNew]);
+assertEq((await q('select count(*)::int as total from faq_questions where id = $1', [faqNew])).rows[0].total, 0, 'captain deletes FAQ question');
+await db.exec('reset role');
+
+// #31: private Storage policy, image ordering, and queued object deletion.
+await db.exec('set role authenticated');
+await as('s1');
+const photoIds = (await q('select gen_random_uuid() as id from generate_series(1, 3)')).rows.map(({ id }) => id);
+const [firstPhoto, secondPhoto, absentPhoto] = photoIds;
+const pathFor = (id) => `faq/${faqParking.id}/${id}`;
+const addObject = (id) => q("insert into storage.objects values ('faq-images', $1)", [pathFor(id)]);
+const saveImage = (id, alt) => q('select save_faq_image($1, $2, $3, null)', [id, faqParking.id, alt]);
+await addObject(firstPhoto);
+await addObject(secondPhoto);
+await expectErr('select save_faq_image($1, $2, $3, null)', [absentPhoto, faqParking.id, 'Missing photo'],
+  'FAQ attachment requires an uploaded object');
+await expectErr('select save_faq_image($1, $2, $3, null)', [firstPhoto, faqParking.id, ' '],
+  'FAQ photos require alt text');
+await saveImage(firstPhoto, 'Gate facing the harbor');
+await saveImage(secondPhoto, 'Parking garage entrance');
+await q('select move_faq_image($1, true)', [secondPhoto]);
+const faqImageOrder = () => q('select id from faq_images where question_id = $1 order by sort', [faqParking.id])
+  .then(({ rows }) => rows.map(({ id }) => id));
+assertEq(await faqImageOrder(), [secondPhoto, firstPhoto], 'captain reorders photos');
+await as('p1');
+assertEq(await faqImageOrder(), [secondPhoto, firstPhoto], 'approved member can read FAQ image metadata');
+assertEq((await q("select count(*)::int as total from storage.objects where bucket_id = 'faq-images'")).rows[0].total, 2,
+  'approved member can read private FAQ objects');
+await expectErr("insert into storage.objects values ('faq-images', 'passenger-upload')", [], 'passenger cannot upload FAQ photos');
+await expectErr('select delete_faq_image($1)', [firstPhoto], 'passenger cannot remove a FAQ photo');
+await as('p12');
+assertEq(await faqImageOrder(), [], 'pending member cannot read FAQ image metadata');
+assertEq((await q("select count(*)::int as total from storage.objects where bucket_id = 'faq-images'")).rows[0].total, 0,
+  'pending member cannot read private FAQ objects');
+await as('s1');
+await q('select delete_faq_image($1)', [firstPhoto]);
+await q('select delete_faq_question($1)', [faqParking.id]);
+assertEq(await faqImageOrder(), [], 'deleting a question removes its image records');
+await db.exec('reset role; set role service_role');
+assertEq((await q('select path from faq_image_cleanup order by path')).rows.map(({ path }) => path),
+  [pathFor(firstPhoto), pathFor(secondPhoto)].sort(), 'removal and question cascade queue object cleanup');
+await db.exec('reset role');
+
+// #28: the web form saves meeting details atomically and preserves the old RPCs.
+await db.exec('set role authenticated');
+const makeMeetingSail = (title, location, latitude, longitude) => q(
+  `select create_sail_with_meeting_spot($1, now() + interval '2 days', now() + interval '2 days 3 hours',
+    null, null, null, 1, null, false, null, 2, $2, $3, $4) as id`, [title, location, latitude, longitude]);
+await as('p1');
+await expectErr(`select create_sail_with_meeting_spot('Passenger', now(), now() + interval '1 hour',
+  null, null, null, 1, null, false, null, 2, 'Harbor', null, null)`, [], 'passenger cannot set sail meeting details');
+await as('s1');
+const meetingSail = (await makeMeetingSail('Meet at the marina', '  Monroe Harbor, Gate 3  ', 41.8759, -87.61)).rows[0].id;
+const readMeeting = (id) => q('select location, meeting_latitude, meeting_longitude from sail_summary where id = $1', [id])
+  .then(({ rows }) => rows[0]);
+assertEq(await readMeeting(meetingSail), { location: 'Monroe Harbor, Gate 3', meeting_latitude: 41.8759, meeting_longitude: -87.61 },
+  'new sail exposes its meeting spot and exact pin');
+await q("select update_sail($1, 'Legacy update', null, null, null, null, null, 2)", [meetingSail]);
+assertEq((await readMeeting(meetingSail)).location, 'Monroe Harbor, Gate 3', 'legacy updates preserve the meeting spot');
+await q(`select update_sail_with_meeting_spot($1, 'Updated', null, null, null, null, null, 2,
+  'Burnham Harbor', null, null)`, [meetingSail]);
+assertEq(await readMeeting(meetingSail), { location: 'Burnham Harbor', meeting_latitude: null, meeting_longitude: null },
+  'captain can set a text-only meeting spot');
+const noLocation = (await makeMeetingSail('No meeting spot', null, null, null)).rows[0].id;
+assertEq((await readMeeting(noLocation)).location, null, 'captain can create a sail without a location');
+await expectErr(`select create_sail_with_meeting_spot('Invalid pin', now(), now() + interval '1 hour',
+  null, null, null, 1, null, false, null, 2, 'Harbor', 99, -87)`, [], 'invalid coordinates reject the sail transaction');
+assertEq((await q("select count(*)::int as total from sails where title = 'Invalid pin'")).rows[0].total, 0,
+  'invalid pin did not leave a half-created sail');
+
+const photoEvent = (await q("select add_event_type('Photo test', 'Short summary') as id")).rows[0].id;
+await q("select update_event_type_details($1, 'Photo test', 'Short summary', 'Longer sailing details.')", [photoEvent]);
+const eventObjectPath = (id) => `events/${photoEvent}/${id}`;
+for (const id of [firstPhoto, secondPhoto]) {
+  await q("insert into storage.objects values ('faq-images', $1)", [eventObjectPath(id)]);
+}
+await as('p1');
+await expectErr("select set_event_type_image($1, $2, 'Harbor')", [photoEvent, firstPhoto], 'passenger cannot set event photos');
+await as('s1');
+await expectErr("select set_event_type_image($1, $2, '')", [photoEvent, firstPhoto], 'event photos require alt text');
+await q("select set_event_type_image($1, $2, 'Harbor at sunset')", [photoEvent, firstPhoto]);
+assertEq((await q('select details, image_path, image_alt_text from event_types where id = $1', [photoEvent])).rows[0],
+  { details: 'Longer sailing details.', image_path: eventObjectPath(firstPhoto), image_alt_text: 'Harbor at sunset' },
+  'event details and header photo are stored together with alt text');
+await q("select set_event_type_image($1, $2, 'Harbor from the boat')", [photoEvent, secondPhoto]);
+await q('select delete_event_type($1)', [photoEvent]);
+await db.exec('reset role; set role service_role');
+assertEq((await q("select path from faq_image_cleanup where path like 'events/%' order by path")).rows.map(({ path }) => path),
+  [eventObjectPath(firstPhoto), eventObjectPath(secondPhoto)].sort(), 'replacing a photo or deleting its event queues the old object');
+await db.exec('reset role');
 
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

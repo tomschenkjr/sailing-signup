@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Passenger · Sails</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.top{display:flex;align-items:center;gap:28px;height:64px;padding:0 40px;background:#fff;border-bottom:1px solid #DED5C0}
+.nav a{font-size:15px;font-weight:600;color:#5E6B73;text-decoration:none;padding:21px 2px;border-bottom:3px solid transparent}
+.nav a[aria-current]{color:#15324A;border-bottom-color:#E9A71A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:18px 20px}
+.h2{margin:0;font-family: 'Newsreader', Georgia, serif;font-size:20px}
+.sub{font-size: 14px;color:#5E6B73}
+.seat{display:block;flex:1;height:12px;border-radius:3px}
+.s-c{background:#15324A}.s-p{background:#2C5A7E}.s-g{background:#9FBBD2}.s-h{box-shadow:inset 0 0 0 2px #E9A71A}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.ev{font-size: 13px;font-weight:700;padding:3px 9px;border-radius:999px;background:#FBEFD0;color:#7A5500}
+.st{font-size: 13px;font-weight:700;padding:4px 10px;border-radius:999px}
+.btn{border:0;border-radius:12px;font:600 15px 'Newsreader', Georgia, serif;padding:0 16px;min-height:44px;cursor:pointer}
+.row{display:grid;grid-template-columns:120px 1fr 220px 160px;align-items:center;gap:20px;padding:16px 20px;border-top:1px solid #ECE5D6;text-decoration:none;color:inherit}
+.row:hover{background:#FBF8F1}
+</style>
+</helmet>
+<div style="width: 1280px; min-height: 900px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A">
+
+  <header class="top">
+    <span style="font: 600 22px 'Newsreader', Georgia, serif; color: #15324A">Sailing signup</span>
+    <nav class="nav" aria-label="Main" style="display: flex; gap: 24px; margin-left: 12px">
+      <a href="#" aria-current="page">Sails</a><a href="#">News</a><a href="#">FAQ</a><a href="DesktopCaptainSail.dc.html">Captains</a>
+    </nav>
+    <span style="flex: 1"></span>
+    <a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600"><span style="width: 34px; height: 34px; border-radius: 17px; background: #3D6B2E; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px">P</span>Priya</a>
+  </header>
+
+  <main style="max-width: 1200px; margin: 0 auto; padding: 32px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between">
+        <div><h1 style="margin: 0; font: 600 36px 'Newsreader', Georgia, serif">Upcoming sails</h1><p class="sub" style="margin: 4px 0 0; font-size: 15px">Monroe Harbor unless noted · up to 2 guests each</p></div>
+        <div role="group" aria-label="Filter" style="display: flex; gap: 8px"><button class="btn" style="background: #15324A; color: #fff">All</button><button class="btn" style="background: #fff; border: 1px solid #DED5C0; color: #15324A">Open seats</button><button class="btn" style="background: #fff; border: 1px solid #DED5C0; color: #15324A">I’m going</button></div>
+      </div>
+
+      <a href="DesktopSail.dc.html" class="card" style="display: grid; grid-template-columns: 1fr 260px; gap: 24px; text-decoration: none; color: inherit; border-color: #BFD3B0; padding: 0; overflow: hidden">
+        <div style="padding: 22px 24px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; gap: 8px; align-items: center"><span class="st" style="background: #E3EEDB; color: #2F5A22">You’re going · with 1 guest</span></div>
+          <div style="font: 600 30px 'Newsreader', Georgia, serif">Sat, Jun 12 · 5:30 – 8:30 PM</div>
+          <div style="font-size: 15px; color: #3E4C56"><strong style="color: #15324A">Boatmakase:</strong> Fresh sushi. <span class="sub" style="font-size: 15px">· Monroe Harbor, Dock C</span></div>
+          <div style="display: flex; gap: 4px; margin-top: 6px; max-width: 420px"><sc-for list="{{seatsA}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+          <div class="sub">11 of 12 aboard · waitlist 2 · weather posts the day before</div>
+        </div>
+        <div style="background: linear-gradient(135deg, #E9A71A 0%, #2C5A7E 45%, #15324A 100%); position: relative" role="img" aria-label="Boatmakase header image">
+          <svg width="100%" height="100%" viewBox="0 0 260 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position: absolute; inset: 0; opacity: .35"><path d="M0 140 Q 40 125 80 140 T 160 140 T 260 140 V180 H0Z" fill="#fff"/><circle cx="190" cy="60" r="28" fill="#fff"/></svg>
+        </div>
+      </a>
+
+      <section class="card" style="padding: 0; overflow: hidden">
+        <div class="row" style="border-top: 0; font-size: 13px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: #5E6B73; padding-top: 14px; padding-bottom: 10px"><span>Date</span><span>Sail</span><span>Seats</span><span></span></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+          <a href="DesktopSail.dc.html" class="row">
+            <div><div style="font: 600 19px 'Newsreader', Georgia, serif">{{r.date}}</div><div class="sub">{{r.time}}</div></div>
+            <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; gap: 8px; align-items: center"><span style="font-weight: 600">{{r.title}}</span></div><span class="sub">{{r.place}}</span><sc-for list="{{r.events}}" as="e" hint-placeholder-count="1"><span style="font-size: 14px; color: #3E4C56">{{e}}</span></sc-for></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; gap: 3px"><sc-for list="{{r.seats}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}" style="height: 8px"></span></sc-for></div><span class="sub">{{r.seatText}}</span></div>
+            <span style="justify-self: end"><span class="{{r.ctaCls}}" style="{{r.ctaStyle}}">{{r.cta}}</span></span>
+          </a>
+        </sc-for>
+      </section>
+    </div>
+
+    <aside style="display: flex; flex-direction: column; gap: 20px">
+      <section class="card" style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="h2">News</h2>
+        <div style="background: #FBF3DE; border-radius: 12px; padding: 12px 14px"><div style="font-size: 13px; font-weight: 700; color: #7A5500">Tom · Captain · Jun 8</div><p style="margin: 6px 0 0; font-size: 15px; line-height: 1.5">Fireworks sails are posted for Jul 4. Seats go fast; the waitlist is first come, first served.</p></div>
+        <a href="#" style="font-size: 15px; font-weight: 600">All announcements</a>
+      </section>
+      <section class="card" style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="h2">Your alerts</h2>
+        <div style="font-size: 15px; line-height: 1.6">New sails by email · Seat changes by email and text · Sail-day reminder by text</div>
+        <a href="#" style="font-size: 15px; font-weight: 600">Change in Profile</a>
+      </section>
+      <section class="card" style="display: flex; flex-direction: column; gap: 8px">
+        <h2 class="h2">First time?</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #3E4C56">Where to meet, what to wear and how the waitlist works.</p>
+        <a href="#" style="font-size: 15px; font-weight: 600">Read the FAQ →</a>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const seats = (c, p, g, h) => Array.from({ length: 12 }, (_, i) => i < c ? 's-c' : i < c + p ? 's-p' : i < c + p + g ? 's-g' : i < c + p + g + h ? 's-h' : 's-o');
+    const join = { ctaCls: 'btn', ctaStyle: 'background:#E9A71A;color: #15324A;display:inline-flex;align-items:center' };
+    const wait = { ctaCls: 'btn', ctaStyle: 'background:#fff;border:1.5px solid #15324A;color:#15324A;display:inline-flex;align-items:center' };
+    return {
+      seatsA: seats(4, 4, 3, 0),
+      rows: [
+        { date: 'Fri, Jun 18', time: '6:00 – 9:00 PM', title: 'Evening sail', events: [], place: 'Monroe Harbor, Dock C', seats: seats(4, 2, 1, 1), seatText: '4 open', cta: 'Sign up', ...join },
+        { date: 'Sun, Jun 27', time: '1:00 – 4:00 PM', title: 'Afternoon sail', events: [], place: 'Monroe Harbor, Dock C', seats: seats(3, 5, 2, 1), seatText: '1 open', cta: 'Sign up', ...join },
+        { date: 'Sun, Jul 4', time: '7:30 – 10:30 PM', title: 'Holiday sail', events: ['Fireworks: Show from the water.'], place: 'Monroe Harbor, Dock C', seats: seats(4, 5, 2, 1), seatText: 'Full · 6 waiting', cta: 'Join waitlist', ...wait },
+        { date: 'Sat, Jul 17', time: '5:30 – 8:30 PM', title: 'Evening sail', events: [], place: 'Belmont Harbor, B-dock', seats: seats(4, 0, 0, 1), seatText: '7 open', cta: 'Sign up', ...join },
+        { date: 'Sat, Aug 14', time: '12:00 – 4:00 PM', title: 'Afternoon sail', events: ['Air & Water Show: Jets over the lake.'], place: 'Monroe Harbor, Dock C', seats: seats(4, 3, 2, 1), seatText: '2 open', cta: 'Sign up', ...join },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

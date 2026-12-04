@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Captain · Captains menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.card{margin:0 20px;background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-family: 'Newsreader', Georgia, serif;font-size:18px}
+.hint{margin:0;font-size: 14px;line-height:1.45;color:#5E6B73}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ECE5D6}
+.act{border:0;background:none;color:#15324A;font:600 15px 'Newsreader', Georgia, serif;padding:0 8px;min-height:44px;cursor:pointer}
+.chip{display:flex;align-items:center;gap:2px;background:#F6F1E6;border:1px solid #DED5C0;border-radius:999px;padding:4px 4px 4px 12px;font-size: 15px}
+.chip button{border:0;background:none;color:#5E6B73;width:36px;height:36px;border-radius:18px;cursor:pointer}
+.add{border:1.5px dashed #C2B595;border-radius:999px;background:#fff;color:#15324A;font:600 15px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;cursor:pointer}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;font-size: 13px;color:#5E6B73;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; display: flex; flex-direction: column; gap: 14px">
+
+  <header style="padding: 20px 20px 0; display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font: 600 32px 'Newsreader', Georgia, serif">Captains</h1>
+    <a href="FutureNewSail.dc.html" style="display: flex; align-items: center; gap: 6px; background: #E9A71A; color: #15324A; border-radius: 12px; padding: 0 16px; min-height: 44px; font-weight: 600; font-size: 15px; text-decoration: none">+ New sail</a>
+  </header>
+
+  <a href="FutureImport.dc.html" style="margin: 0 20px; background: #15324A; color: #fff; border-radius: 18px; padding: 16px; display: flex; align-items: center; gap: 12px; text-decoration: none">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E9A71A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+    <div style="flex: 1"><div style="font-weight: 700; font-size: 16px">3 new SailTime bookings</div><div style="font-size: 14px; color: #C9D6E0">Found in your booking emails · review and add</div></div>
+    <span style="font-weight: 600; color: #E9A71A">Review →</span>
+  </a>
+
+  <section class="card" style="border-color: #E9D3A0">
+    <div style="display: flex; align-items: center; gap: 8px"><h2 class="h2">Waiting for approval</h2><span style="background: #E9A71A; color: #15324A; font-size: 13px; font-weight: 700; min-width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center">1</span></div>
+    <div style="background: #F6F1E6; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+      <div><div style="font-weight: 600">Alex Chen</div><div class="hint">alex.chen@example.com · friend of Priya · asked yesterday</div></div>
+      <div style="display: flex; gap: 8px"><button style="flex: 1; border: 0; border-radius: 12px; background: #15324A; color: #fff; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px">Approve</button><button style="flex: 1; border: 1px solid #DED5C0; border-radius: 12px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px">Decline</button></div>
+    </div>
+  </section>
+
+  <section class="card" style="gap: 4px">
+    <h2 class="h2" style="margin-bottom: 8px">Members <span style="color: #5E6B73; font: 500 16px 'Newsreader', Georgia, serif">27</span></h2>
+    <label style="display: flex; align-items: center; gap: 8px; border: 1px solid #DED5C0; border-radius: 12px; padding: 0 12px; margin-bottom: 4px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6B73" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search members</span>
+      <input placeholder="Search by name or email" style="flex: 1; border: 0; font: 15px 'Newsreader', Georgia, serif; padding: 12px 0; outline: none">
+    </label>
+    <div class="row"><div><div style="font-weight: 600; display: flex; align-items: center; gap: 6px">Jenn <span style="background: #15324A; color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px">Captain</span></div><div class="hint">jenn@example.com</div></div><button class="act">Manage</button></div>
+    <div class="row" style="border-bottom: 0"><div><div style="font-weight: 600">Priya Raman</div><div class="hint">12 sails · 3 guests brought · texts on</div></div><button class="act">Manage</button></div>
+    <a href="#" style="align-self: flex-start; font-size: 15px; font-weight: 600; padding: 10px 0">See all 27 members</a>
+  </section>
+
+  <section class="card">
+    <h2 class="h2">Defaults for new sails</h2>
+    <div class="row"><div><div style="font-weight: 600">Guests per passenger</div><div class="hint">Captains bring theirs in held seats</div></div><select aria-label="Guests per passenger" style="font: 600 16px 'Newsreader', Georgia, serif; border: 1px solid #DED5C0; border-radius: 10px; padding: 8px 10px; background: #fff"><option>2</option></select></div>
+    <div class="row"><div><div style="font-weight: 600">Held seats</div><div class="hint">For captains’ guests</div></div><select aria-label="Held seats" style="font: 600 16px 'Newsreader', Georgia, serif; border: 1px solid #DED5C0; border-radius: 10px; padding: 8px 10px; background: #fff"><option>1</option></select></div>
+    <div class="row" style="border-bottom: 0"><div><div style="font-weight: 600">Reminder time</div><div class="hint">Sail day, by text and email</div></div><select aria-label="Reminder time" style="font: 600 16px 'Newsreader', Georgia, serif; border: 1px solid #DED5C0; border-radius: 10px; padding: 8px 10px; background: #fff"><option>9:00 AM</option></select></div>
+  </section>
+
+  <section class="card">
+    <h2 class="h2">Special events</h2>
+    <p class="hint">Each shows its description on sails, emails and in the FAQ.</p>
+    <div class="row"><div><div style="font-weight: 600">Boatmakase</div><div class="hint">Sushi served on the boat</div></div><button class="act">Edit</button></div>
+    <div class="row"><div><div style="font-weight: 600">Fireworks</div><div class="hint">Watch the show from the water</div></div><button class="act">Edit</button></div>
+    <div class="row" style="border-bottom: 0"><div><div style="font-weight: 600">Air &amp; Water Show</div><div class="hint">Watch the jets from the lake</div></div><button class="act">Edit</button></div>
+    <button class="add" style="align-self: flex-start">+ Add event</button>
+  </section>
+
+  <section class="card">
+    <h2 class="h2">Passenger preferences</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <span class="chip">Motion sensitive <span style="color: #5E6B73; margin-left: 4px">3</span><button aria-label="Remove Motion sensitive">×</button></span>
+      <span class="chip">Vegetarian <span style="color: #5E6B73; margin-left: 4px">6</span><button aria-label="Remove Vegetarian">×</button></span>
+      <span class="chip">Non-alcoholic <span style="color: #5E6B73; margin-left: 4px">4</span><button aria-label="Remove Non-alcoholic">×</button></span>
+      <span class="chip">Pescatarian <span style="color: #5E6B73; margin-left: 4px">2</span><button aria-label="Remove Pescatarian">×</button></span>
+      <button class="add">+ Add option</button>
+    </div>
+  </section>
+
+  <a href="FutureFaq.dc.html" class="card" style="flex-direction: row; align-items: center; justify-content: space-between; text-decoration: none; color: #15324A">
+    <div><div class="h2">FAQ</div><div class="hint">4 sections · last edited by Jenn, May 30</div></div>
+    <span style="font-weight: 600; color: #15324A">Edit FAQ →</span>
+  </a>
+
+  <div style="flex: 1"></div>
+  <nav aria-label="Main" style="margin-top: 10px; background: #fff; border-top: 1px solid #DED5C0; display: flex; padding: 6px 8px 10px">
+    <a href="FutureCaptainSail.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14"/><path d="M12 4l7 11h-7"/><path d="M11 6l-5 9h5"/><path d="M3 19c3 2 15 2 18 0"/></svg>Sails</a>
+    <a href="#" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4l11 5V5L4 10z"/><path d="M15 9a3 3 0 0 1 0 6"/></svg>News</a>
+    <a href="FutureFaq.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg>FAQ</a>
+    <a href="FutureCaptains.dc.html" aria-current="page" class="tab" style="color: #15324A; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v14"/><path d="M5 12H3a9 9 0 0 0 18 0h-2"/><path d="M9 10h6"/></svg>Captains</a>
+    <a href="#" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

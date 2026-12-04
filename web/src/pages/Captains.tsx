@@ -5,6 +5,10 @@ import { navigate } from '../lib/router';
 import { displayName, fmtStamp } from '../lib/format';
 import type { EventType, PreferenceOption, Profile } from '../lib/types';
 import { EditableList, ErrorNote, Section, useLoader } from '../components';
+import { Button, FormField } from '../ui/controls';
+import { Avatar } from '../ui/seating';
+import { EventImageEditor } from './EventImageEditor';
+import '../styles/captain.css';
 
 // #15: the captains-only area (formerly "Admin").
 export default function Captains() {
@@ -12,7 +16,7 @@ export default function Captains() {
   const { data, error, setError, busy, act } = useLoader(async () => {
     const [people, events, prefs, settings] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at'),
-      supabase.from('event_types').select('id, name, description').order('name'),
+      supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
       supabase.from('preference_options').select('id, label').order('label'),
       supabase.from('settings').select('default_guest_limit').maybeSingle(),
     ]);
@@ -34,60 +38,82 @@ export default function Captains() {
   const rejected = people.filter((p) => p.status === 'rejected');
 
   return (
-    <div className="stack">
-      <div className="page-head">
-        <h2>Captains</h2>
-        <button className="primary" onClick={() => navigate('/new')}>+ Add sail</button>
-      </div>
+    <div className="stack captain-screen captain-menu">
+      <header className="captain-page-heading">
+        <h1>Captains</h1>
+        <Button onClick={() => navigate('/new')}>+ New sail</Button>
+      </header>
       <ErrorNote error={error} onClose={() => setError(null)} />
 
-      <Section title={`Waiting for approval (${pending.length})`}>
+      <Section title="Waiting for approval" right={<span className="captain-pending-count" aria-label={`${pending.length} waiting`}>{pending.length}</span>}>
         {pending.length === 0 && <p className="muted small">No one waiting.</p>}
-        <ul className="list">
-          {pending.map((p) => (
-            <li key={p.id} className="row between wrap">
-              <span><strong>{displayName(p)}</strong><span className="muted small"> · {p.email} · {fmtStamp(p.created_at)}</span></span>
-              <span className="row gap-s">
-                <button className="small-btn primary" disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}>Approve</button>
-                <button className="small-btn link" disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'rejected' }))}>Decline</button>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {pending.length > 0 && (
+          <ul className="captain-approvals">
+            {pending.map((p) => (
+              <li key={p.id}>
+                <div className="captain-person">
+                  <Avatar name={displayName(p)} />
+                  <div>
+                    <strong>{displayName(p)}</strong>
+                    <p className="muted small m0">{p.email} · Asked {fmtStamp(p.created_at)}</p>
+                  </div>
+                </div>
+                <div className="captain-actions">
+                  <Button disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}
+                    aria-label={`Approve ${displayName(p)}`}>Approve</Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'rejected' }))}
+                    aria-label={`Decline ${displayName(p)}`}>Decline</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
 
-      <Section title={`Members (${approved.length})`}>
-        <ul className="list">
+      <Section title="Members" right={<span className="muted small">{approved.length} approved</span>}>
+        <ul className="list captain-member-list">
           {approved.map((p) => (
-            <li key={p.id} className="row between wrap">
-              <span>{displayName(p)} {p.role === 'captain' && <span className="badge good">Captain</span>}
-                <span className="muted small"> · {p.email}{p.phone ? ` · ${p.phone}` : ''}</span></span>
+            <li key={p.id}>
+              <div className="captain-person">
+                <Avatar name={displayName(p)} variant={p.role} />
+                <div>
+                  <div className="row wrap gap-s">
+                    <strong>{displayName(p)}</strong>
+                    {p.role === 'captain' && <span className="captain-view-label">Captain</span>}
+                  </div>
+                  <p className="muted small m0">{p.email}{p.phone ? ` · ${p.phone}` : ''}</p>
+                </div>
+              </div>
               {p.id !== me?.id && (
-                <span className="row gap-s">
-                  <button className="small-btn link" disabled={busy} onClick={() =>
-                    act(() => rpc('set_role', { p_user: p.id, p_role: p.role === 'captain' ? 'passenger' : 'captain' }))}>
+                <div className="captain-actions">
+                  <Button variant="ghost" disabled={busy} aria-label={`Make ${displayName(p)} ${p.role === 'captain' ? 'a passenger' : 'a captain'}`}
+                    onClick={() =>
+                      act(() => rpc('set_role', { p_user: p.id, p_role: p.role === 'captain' ? 'passenger' : 'captain' }))}>
                     {p.role === 'captain' ? 'Make passenger' : 'Make captain'}
-                  </button>
-                  <button className="small-btn link" disabled={busy} onClick={() =>
-                    confirm(`Remove ${displayName(p)}'s access?`) && act(() => rpc('set_account_status', { p_user: p.id, p_status: 'rejected' }))}>
+                  </Button>
+                  <Button variant="ghost" className="captain-remove" disabled={busy} aria-label={`Remove access for ${displayName(p)}`}
+                    onClick={() =>
+                      confirm(`Remove ${displayName(p)}'s access?`) && act(() => rpc('set_account_status', { p_user: p.id, p_status: 'rejected' }))}>
                     Remove access
-                  </button>
-                </span>
+                  </Button>
+                </div>
               )}
             </li>
           ))}
         </ul>
       </Section>
 
-      <Section title="Guests">
-        <form className="stack-s" onSubmit={(e) => { e.preventDefault(); act(() => rpc('set_default_guest_limit', { p_limit: guestLimit })); }}>
-          <label>Guests each passenger can bring
-            <select value={guestLimit} onChange={(e) => setGuestLimit(Number(e.target.value))}>
-              {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 0 ? 'No guests' : n}</option>)}
-            </select>
-          </label>
-          <p className="muted small m0">New sails start with this number. You can change it on each sail.</p>
-          <button className="secondary" disabled={busy || guestLimit === data?.guestLimit}>Save</button>
+      <Section title="Defaults for new sails">
+        <form className="captain-actions" onSubmit={(e) => { e.preventDefault(); act(() => rpc('set_default_guest_limit', { p_limit: guestLimit })); }}>
+          <FormField label="Guests per passenger" hint="You can change this number on each sail.">
+            {(control) => (
+              <select {...control} value={guestLimit} onChange={(e) => setGuestLimit(Number(e.target.value))}>
+                {guestLimit > 5 && <option value={guestLimit}>{guestLimit}</option>}
+                {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 0 ? 'No guests' : n}</option>)}
+              </select>
+            )}
+          </FormField>
+          <Button type="submit" variant="secondary" disabled={busy || guestLimit === data?.guestLimit}>Save default</Button>
         </form>
       </Section>
 
@@ -129,6 +155,7 @@ function EventList({ events, busy, act }: {
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
+  const [details, setDetails] = useState('');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
 
@@ -140,29 +167,38 @@ function EventList({ events, busy, act }: {
             {editing === ev.id ? (
               <form className="stack-s" onSubmit={(e) => {
                 e.preventDefault();
-                act(() => rpc('update_event_type', { p_id: ev.id, p_name: name, p_description: desc })).then(() => setEditing(null));
+                void act(async () => {
+                  await rpc('update_event_type_details', { p_id: ev.id, p_name: name, p_description: desc, p_details: details });
+                  setEditing(null);
+                });
               }}>
                 <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
                 <label>Description<input value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Sushi served on the boat" /></label>
+                <FormField label="Event details">
+                  {(field) => <textarea {...field} value={details} maxLength={2500} rows={4}
+                    onChange={(event) => setDetails(event.target.value)} />}
+                </FormField>
                 <div className="row gap-s">
                   <button className="small-btn primary" disabled={busy || !name.trim()}>Save</button>
                   <button type="button" className="small-btn link" onClick={() => setEditing(null)}>Cancel</button>
                 </div>
               </form>
             ) : (
-              <div className="row between">
-                <span>
+              <div className="captain-event-row">
+                <div>
                   <strong>{ev.name}</strong>
-                  {ev.description ? <span className="muted small"> · {ev.description}</span> : <span className="muted small"> · no description</span>}
-                </span>
-                <span className="row gap-s">
-                  <button className="small-btn link" disabled={busy} onClick={() => { setEditing(ev.id); setName(ev.name); setDesc(ev.description ?? ''); }}>Edit</button>
-                  <button className="small-btn link" disabled={busy} onClick={() =>
+                  {ev.description && <p className="muted small m0">{ev.description}</p>}
+                </div>
+                <div className="captain-actions">
+                  <Button variant="ghost" disabled={busy} aria-label={`Edit ${ev.name}`}
+                    onClick={() => { setEditing(ev.id); setName(ev.name); setDesc(ev.description ?? ''); setDetails(ev.details ?? ''); }}>Edit</Button>
+                  <Button variant="ghost" className="captain-remove" disabled={busy} aria-label={`Delete ${ev.name}`} onClick={() =>
                     confirm(`Remove “${ev.name}” from the list? Sails already tagged with it keep the tag.`) &&
-                    act(() => rpc('delete_event_type', { p_id: ev.id }))}>Delete</button>
-                </span>
+                    act(() => rpc('delete_event_type', { p_id: ev.id }))}>Delete</Button>
+                </div>
               </div>
             )}
+            <EventImageEditor event={ev} busy={busy} act={act} />
           </li>
         ))}
         {events.length === 0 && <li className="muted small">Nothing on the list yet.</li>}

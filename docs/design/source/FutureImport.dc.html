@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Captain · Import from SailTime</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.card{margin:0 20px;background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:6px 16px;display:flex;flex-direction:column}
+.hint{margin:0;font-size: 14px;line-height:1.45;color:#5E6B73}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #ECE5D6;cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;text-align:left;font:inherit;color:inherit;width:100%}
+.box{width:24px;height:24px;border-radius:7px;flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.box.on{background:#15324A}.box.off{box-shadow:inset 0 0 0 2px #CFC4AE}
+.src{font-size: 12px;font-weight:700;padding:2px 7px;border-radius:999px;background:#E3EBF1;color:#15324A}
+.warn{font-size: 12px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FBF1CF;color:#6E5200}
+.ev{font-size: 12px;font-weight:700;padding:2px 7px;border-radius:999px;background:#FBEFD0;color:#7A5500}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1100px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; display: flex; flex-direction: column; gap: 14px; padding-bottom: 28px">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 0">
+    <a href="FutureCaptains.dc.html" style="font-size: 15px; font-weight: 600; padding: 10px 8px; text-decoration: none">Cancel</a>
+    <span style="font: 600 19px 'Newsreader', Georgia, serif">Import bookings</span>
+    <span style="width: 60px"></span>
+  </header>
+
+  <section style="margin: 0 20px; display: flex; flex-direction: column; gap: 6px">
+    <p style="margin: 0; font-size: 15px; line-height: 1.45">We found <strong>6 boat bookings</strong> in your SailTime and Embark emails that aren’t on the schedule yet.</p>
+    <p class="hint">Each becomes a sail with your usual defaults: 4 captains, 1 held seat, 2 guests each, Monroe Harbor Dock C.</p>
+  </section>
+
+  <div style="margin: 0 20px; display: flex; gap: 8px">
+    <button onClick="{{all}}" style="border: 1px solid #DED5C0; border-radius: 999px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; padding: 0 14px; min-height: 44px; cursor: pointer">Select all</button>
+    <button onClick="{{none}}" style="border: 1px solid #DED5C0; border-radius: 999px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; padding: 0 14px; min-height: 44px; cursor: pointer">Clear</button>
+  </div>
+
+  <section class="card">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <button class="item" role="checkbox" aria-checked="{{r.on}}" onClick="{{r.toggle}}">
+        <span class="{{r.boxCls}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <span style="display: flex; flex-direction: column; gap: 3px; flex: 1">
+          <span style="font-weight: 600; font-size: 15px">{{r.when}}</span>
+          <span class="hint">{{r.time}}</span>
+          <span style="display: flex; gap: 6px; flex-wrap: wrap"><span class="src">{{r.src}}</span><sc-for list="{{r.flags}}" as="f" hint-placeholder-count="1"><span class="{{f.cls}}">{{f.text}}</span></sc-for></span>
+        </span>
+      </button>
+    </sc-for>
+  </section>
+
+  <p class="hint" style="margin: 0 20px">Jul 4 lines up with Fireworks, so it’s tagged for you. Aug 15 overlaps a sail you already posted; it’s left unchecked.</p>
+
+  <section style="margin: 0 20px; background: #fff; border: 1px solid #DED5C0; border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+    <div><div style="font-weight: 600; font-size: 15px">Announce the new sails</div><div class="hint">One email and text, not one per sail</div></div>
+    <span style="width: 48px; height: 28px; border-radius: 14px; background: #E9A71A; position: relative; flex-shrink: 0"><span style="position: absolute; top: 3px; left: 23px; width: 22px; height: 22px; border-radius: 11px; background: #fff"></span></span>
+  </section>
+
+  <div style="margin: 0 20px"><button style="width: 100%; border: 0; border-radius: 14px; background: #E9A71A; color: #15324A; font: 600 17px 'Newsreader', Georgia, serif; min-height: 54px; cursor: pointer">{{cta}}</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: [true, true, true, true, true, false] };
+  }
+  renderVals() {
+    const data = [
+      ['Fri, Jun 18', '6:00 – 9:00 PM', 'SailTime', []],
+      ['Sun, Jun 27', '1:00 – 4:00 PM', 'SailTime', []],
+      ['Sun, Jul 4', '7:30 – 10:30 PM', 'SailTime', [{ cls: 'ev', text: 'Fireworks' }]],
+      ['Sat, Jul 17', '5:30 – 8:30 PM', 'Embark', []],
+      ['Sat, Aug 14', '12:00 – 4:00 PM', 'SailTime', [{ cls: 'ev', text: 'Air & Water Show' }]],
+      ['Sun, Aug 15', '12:00 – 3:00 PM', 'Embark', [{ cls: 'warn', text: 'Overlaps a posted sail' }]],
+    ];
+    const on = this.state.on;
+    const n = on.filter(Boolean).length;
+    return {
+      rows: data.map(([when, time, src, flags], i) => ({ when, time, src, flags, on: on[i], boxCls: on[i] ? 'box on' : 'box off',
+        toggle: () => this.setState({ on: on.map((v, j) => (j === i ? !v : v)) }) })),
+      all: () => this.setState({ on: on.map(() => true) }),
+      none: () => this.setState({ on: on.map(() => false) }),
+      cta: n ? `Add ${n} sail${n === 1 ? '' : 's'}` : 'Pick bookings to add',
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+.stack.sailing-list { gap: 1.15rem; }
+.sailing-list h1, .passenger-sail h1, .sailing-profile h1 { font-size: clamp(1.85rem, 4vw, 2.5rem); }
+.sailing-tickets, .sailing-legend, .passenger-roster ul, .passenger-roster ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sailing-tickets { display: grid; gap: .75rem; }
+.card.sailing-next {
+  display: grid;
+  gap: .75rem;
+  background: var(--navy);
+  color: var(--card);
+  border-color: var(--navy);
+  padding: 1.15rem;
+}
+.sailing-next:hover { border-color: var(--mustard); }
+.sailing-next h2 { font-size: clamp(1.7rem, 4vw, 2.25rem); margin: 0 0 .2rem; }
+.sailing-next time, .sailing-next .sailing-event, .sailing-next-label { color: var(--guest); }
+.sailing-next-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
+.sailing-next .sailing-event strong { color: var(--card); }
+.sailing-next-footer { border-top: 1px solid var(--harbor); padding-top: .75rem; }
+.sailing-next-footer > span:last-child { color: var(--mustard); font-weight: 600; }
+.card.sailing-ticket { display: grid; grid-template-columns: 3.65rem minmax(0, 1fr); padding: 0; }
+.sailing-ticket:hover { border-color: var(--harbor); }
+.sailing-ticket-date {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: .55rem .25rem;
+  background: var(--canvas);
+  border-inline-end: 1px dashed var(--sand);
+  border-radius: var(--radius) 0 0 var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.sailing-ticket-date strong { font-size: 1.65rem; letter-spacing: 0; line-height: 1.15; }
+.sailing-ticket-body { display: grid; gap: .28rem; padding: .8rem; overflow-wrap: anywhere; }
+.sailing-ticket-body h2 { font-size: 1.2rem; }
+.sailing-ticket-footer { gap: .3rem .65rem; font-size: .88rem; }
+.sailing-ticket-open { color: var(--good); }
+.sailing-ticket-full { color: var(--calm); }
+.sailing-event { font-size: .9rem; color: var(--ink-2); }
+.sailing-legend { display: flex; flex-wrap: wrap; gap: .35rem .8rem; color: var(--muted); font-size: 13px; }
+.sailing-legend li { display: flex; align-items: center; gap: .35rem; }
+.sailing-past { align-self: flex-start; }
+
+@media (min-width: 1024px) {
+  .sailing-list { max-width: 56rem; margin-inline: auto; }
+  .card.sailing-next { padding: 1.45rem; }
+  .card.sailing-ticket { grid-template-columns: 5rem minmax(0, 1fr); }
+  .sailing-ticket-body { padding: .9rem 1.1rem; }
+}
+
+.sailing-profile { max-width: 46rem; margin-inline: auto; }
+.sailing-profile-header { display: flex; align-items: center; gap: .75rem; overflow-wrap: anywhere; }
+.sailing-profile-header .avatar { width: 56px; height: 56px; font-size: 1.35rem; }
+.sailing-profile h2 { margin: 0; }
+.card.sailing-alerts { display: grid; }
+.sailing-alerts h2 { margin-bottom: .35rem; }
+.sailing-alerts .ui-switch { padding-block: .65rem; }
+.sailing-alerts .ui-switch + .ui-switch { border-top: 1px solid var(--line-soft); }
+.sailing-alerts .ui-switch > span:last-child {
+  display: grid;
+  gap: .15rem;
+  flex: 1;
+  grid-row: 1;
+  grid-column: 1;
+}
+.sailing-alerts .ui-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.sailing-alerts .ui-switch-track { grid-column: 2; grid-row: 1; }
+.sailing-music-accounts { border-top: 1px solid var(--line-soft); padding-top: .6rem; }
+.sailing-music-connected { background: var(--good-bg); }
+.sailing-music-connected .link { color: var(--good); }
+
+.passenger-back { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; }
+.passenger-sail-layout { display: grid; gap: 1rem; min-width: 0; }
+.passenger-sail-header .sailing-event { margin-block: .4rem; }
+.passenger-sail .my-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.passenger-sail .my-status h2 { margin: 0; }
+.passenger-sail .passenger-seat-confirmed { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.passenger-sail .passenger-seat-waitlist { background: var(--calm-bg); border-color: var(--calm); color: var(--calm); }
+.passenger-sail .passenger-join { width: 100%; }
+.passenger-join-guests, .passenger-join-preview { padding: .75rem; background: var(--canvas); border-radius: var(--control-radius); }
+.passenger-join-guests output { min-width: 1ch; text-align: center; }
+.passenger-join-guests .ui-button.secondary { padding-inline: .5rem; }
+.passenger-join-draft { border-top: 1px solid var(--sand); padding-top: .65rem; }
+.passenger-subtle-action { align-self: flex-start; }
+.passenger-sail .passenger-captain-message { background: var(--calm-bg); }
+.passenger-chat-compose { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem; }
+.passenger-chat-compose textarea { flex: 1 1 12rem; }
+.passenger-bring-input { margin-top: .75rem; }
+.passenger-sail .chip-label { max-width: 100%; overflow-wrap: anywhere; }
+.passenger-roster-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.passenger-roster-waitlist { display: grid; gap: .5rem; background: var(--canvas); border-radius: var(--control-radius); }
+.passenger-roster .passenger-roster-waitlist { padding: .65rem; }
+.passenger-roster-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.passenger-sail .weather > div { overflow-wrap: anywhere; }
+
+@media (min-width: 1024px) {
+  .passenger-sail-layout {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto auto auto auto 1fr;
+    align-items: start;
+  }
+  .passenger-sail-overview { grid-area: 1 / 1; }
+  .passenger-sail-chat { grid-area: 2 / 1; }
+  .passenger-sail-weather { grid-area: 3 / 1; }
+  .passenger-sail-plan { grid-area: 4 / 1; }
+  .passenger-sail-guests { grid-area: 1 / 2; }
+  .passenger-sail-bring { grid-area: 2 / 2; }
+  .passenger-sail-roster { grid-area: 3 / 2 / span 2; }
+  .passenger-sail-music { grid-area: 5 / 2; }
+}
+
+.sailing-occupancy .seating-dark { padding: 0; }
+.sailing-occupancy .seat { height: 12px; }
+.sailing-legend li > span {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: .7rem;
+  border-radius: 3px;
+  line-height: 1;
+}
+.sailing-key-captain { background: var(--navy); }
+.sailing-key-passenger { background: var(--harbor); }
+.sailing-key-you { background: var(--mustard); color: var(--navy); }
+.sailing-key-vacant { border: 1px solid var(--seat-open); }
+.passenger-sail-music a { display: inline-flex; align-items: center; min-height: 44px; }

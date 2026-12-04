@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Sign up with guests</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.seat{display:block;flex:1;height:14px;border-radius:4px}
+.s-c{background:#15324A}.s-p{background:#2C5A7E}.s-me{background:#E9A71A}.s-h{box-shadow:inset 0 0 0 2px #C2B595}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.field{display:flex;flex-direction:column;gap:5px;font-size: 14px;font-weight:600;color:#3E4C56}
+.field input{font: 16px 'Newsreader', Georgia, serif;color:#15324A;border:1px solid #DED5C0;border-radius:12px;padding:11px 12px;background:#fff}
+.step{width:44px;height:44px;border:1px solid #DED5C0;border-radius:12px;background:#fff;font:600 21px 'Newsreader', Georgia, serif;color:#15324A;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; background: #5B6670; font-family: 'Newsreader', Georgia, serif; color: #15324A; position: relative; overflow: hidden">
+
+  <div aria-hidden="true" style="padding: 20px; color: #E6ECF0; opacity: .7">
+    <div style="font: 600 32px 'Newsreader', Georgia, serif">Sun, Jun 13</div>
+    <div style="font-size: 15px; margin-top: 4px">Evening sail · 6:00 – 9:00 PM</div>
+  </div>
+
+  <section role="dialog" aria-label="Sign up for this sail" style="position: absolute; left: 0; right: 0; bottom: 0; background: #F6F1E6; border-radius: 24px 24px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 14px; max-height: 800px; overflow: auto">
+    <span aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #CFC4AE"></span>
+    <div>
+      <h2 style="margin: 0; font: 600 24px 'Newsreader', Georgia, serif">Count me in</h2>
+      <p style="margin: 4px 0 0; font-size: 15px; color: #5E6B73">Sun, Jun 13 · 6:00 PM · Monroe Harbor, Dock C</p>
+    </div>
+
+    <div style="background: #fff; border: 1px solid #DED5C0; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <div><div style="font-weight: 600">Bringing guests?</div><div style="font-size: 14px; color: #5E6B73">Up to 2 on this sail</div></div>
+        <div style="display: flex; align-items: center; gap: 4px">
+          <button class="step" aria-label="One fewer guest" onClick="{{less}}">−</button>
+          <span style="width: 32px; text-align: center; font: 600 22px 'Newsreader', Georgia, serif">{{count}}</span>
+          <button class="step" aria-label="One more guest" onClick="{{more}}">+</button>
+        </div>
+      </div>
+      <sc-for list="{{guests}}" as="g" hint-placeholder-count="2">
+        <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #ECE5D6; padding-top: 10px">
+          <label class="field">Guest {{g.n}} name<input value="{{g.name}}" placeholder="Full name"></label>
+          <label class="field">Notes for the captains<input value="{{g.notes}}" placeholder="e.g. vegetarian, first time sailing"></label>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="background: #fff; border: 1px solid #DED5C0; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><strong>Your group on the boat</strong><span style="color: #5E6B73">2 seats open</span></div>
+      <div style="display: flex; gap: 3px"><sc-for list="{{seats}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+      <p style="margin: 0; font-size: 14px; line-height: 1.45; color: {{fitColor}}">{{fit}}</p>
+    </div>
+
+    <button style="border: 0; border-radius: 14px; background: #E9A71A; color: #15324A; font: 600 17px 'Newsreader', Georgia, serif; min-height: 54px; cursor: pointer">{{cta}}</button>
+    <button style="border: 0; background: none; color: #15324A; font: 600 16px 'Newsreader', Georgia, serif; min-height: 44px">Not now</button>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { count: 2 }; }
+  renderVals() {
+    const n = this.state.count;
+    const names = [['Ann Lee', 'Vegan'], ['Cy Park', '']];
+    const open = 2;                              // 4 captains + 5 passengers + 1 hold = 10 of 12
+    const party = 1 + n;
+    const seated = Math.min(party, open);
+    const seats = Array.from({ length: 12 }, (_, i) =>
+      i < 4 ? 's-c' : i < 9 ? 's-p' : i < 10 ? 's-h' : i < 10 + seated ? 's-me' : 's-o');
+    const waiting = party - seated;
+    return {
+      count: n,
+      guests: names.slice(0, n).map(([name, notes], i) => ({ n: i + 1, name, notes })),
+      less: () => this.setState({ count: Math.max(0, n - 1) }),
+      more: () => this.setState({ count: Math.min(2, n + 1) }),
+      seats,
+      fit: waiting ? `${seated} of your group get seats; ${waiting} go on the waitlist and move up when a seat opens.` : 'Your whole group fits. Guests are emailed through you.',
+      fitColor: waiting ? '#6B4700' : '#3D6B2E',
+      cta: n ? `Sign up me + ${n} guest${n === 1 ? '' : 's'}` : 'Sign me up',
+    };
+  }
+}
+</script>
+</body>
+</html>
