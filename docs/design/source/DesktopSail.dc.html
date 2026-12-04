@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop · Passenger · Sail details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.top{display:flex;align-items:center;gap:28px;height:64px;padding:0 40px;background:#fff;border-bottom:1px solid #DED5C0}
+.nav a{font-size:15px;font-weight:600;color:#5E6B73;text-decoration:none;padding:21px 2px;border-bottom:3px solid transparent}
+.nav a[aria-current]{color:#15324A;border-bottom-color:#E9A71A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-family: 'Newsreader', Georgia, serif;font-size:19px}
+.sub{font-size: 14px;color:#5E6B73}
+.seat{display:block;flex:1;height:12px;border-radius:3px}
+.s-c{background:#15324A}.s-p{background:#2C5A7E}.s-g{background:#9FBBD2}.s-h{box-shadow:inset 0 0 0 2px #E9A71A}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.who{display:flex;align-items:center;gap:8px;font-size: 15px;min-width:0}
+.av{width:28px;height:28px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font:600 13px 'Newsreader', Georgia, serif}
+.av-c{background:#15324A;color:#fff}.av-p{background:#E3EBF1;color:#15324A}.av-m{background:#3D6B2E;color:#fff}.av-g{background:#fff;color:#15324A;box-shadow:inset 0 0 0 1.5px #9FBBD2}
+.lbl{font-size: 13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#5E6B73}
+.btn{border:0;border-radius:12px;font:600 15px 'Newsreader', Georgia, serif;padding:0 16px;min-height:44px;cursor:pointer}
+.stat{background:#F6F1E6;border-radius:12px;padding:12px 14px}
+.stat b{display:block;font:600 24px 'Newsreader', Georgia, serif}
+</style>
+</helmet>
+<div style="width: 1280px; min-height: 1500px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A">
+
+  <header class="top">
+    <span style="font: 600 22px 'Newsreader', Georgia, serif; color: #15324A">Sailing signup</span>
+    <nav class="nav" aria-label="Main" style="display: flex; gap: 24px; margin-left: 12px"><a href="DesktopHome.dc.html" aria-current="page">Sails</a><a href="#">News</a><a href="#">FAQ</a></nav>
+    <span style="flex: 1"></span>
+    <a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600"><span style="width: 34px; height: 34px; border-radius: 17px; background: #3D6B2E; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px">P</span>Priya</a>
+  </header>
+
+  <div role="img" aria-label="Boatmakase header image" style="height: 200px; background: linear-gradient(120deg, #E9A71A 0%, #2C5A7E 40%, #15324A 100%); position: relative; overflow: hidden">
+    <svg width="100%" height="100%" viewBox="0 0 1280 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position: absolute; inset: 0; opacity: .3"><path d="M0 160 Q 80 140 160 160 T 320 160 T 480 160 T 640 160 T 800 160 T 960 160 T 1120 160 T 1280 160 V200 H0Z" fill="#fff"/><circle cx="1050" cy="70" r="40" fill="#fff"/></svg>
+  </div>
+
+  <main style="max-width: 1200px; margin: -72px auto 0; padding: 0 40px 40px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start">
+
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <section class="card" style="padding: 24px">
+        <a href="DesktopHome.dc.html" style="font-size: 15px; font-weight: 600; text-decoration: none">← All sails</a>
+        <div style="font-size: 16px; color: #3E4C56"><strong style="color: #15324A">Boatmakase:</strong> Fresh sushi.</div>
+        <h1 style="margin: 0; font: 600 42px 'Newsreader', Georgia, serif; letter-spacing: -0.5px">Sat, Jun 12 · 5:30 – 8:30 PM</h1>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #E3EEDB; border-radius: 14px; padding: 14px 16px">
+          <div><div style="font-weight: 700; color: #2F5A22">You’re on the boat</div><div style="font-size: 14px; color: #3D6B2E">Seat confirmed Jun 2 · reminder by text the morning of</div></div>
+          <div style="display: flex; gap: 8px"><button class="btn" style="background: #fff; color: #15324A">Add to calendar</button><button class="btn" style="background: transparent; border: 1.5px solid #BFD3B0; color: #2F5A22">Can’t make it</button></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="h2">Boat chat</h2>
+        <div style="background: #FBF3DE; border-radius: 14px; padding: 12px 14px"><div style="font-size: 13px; color: #7A5500; font-weight: 700">Tom · Captain · 9:12 AM</div><p style="margin: 6px 0 0; font-size: 15px">Wind looks great. Bring a layer for the ride back.</p></div>
+        <div style="background: #F6F1E6; border-radius: 14px; padding: 12px 14px"><div class="sub" style="font-weight: 600">You · 11:40 AM · edited</div><p style="margin: 6px 0 0; font-size: 15px">Running 10 minutes late, save me a spot by the bow!</p></div>
+        <div style="display: flex; gap: 8px; border: 1px solid #DED5C0; border-radius: 14px; padding: 6px 6px 6px 14px; align-items: center"><span style="flex: 1; color: #857F72; font-size: 15px">Message everyone on this sail</span><button class="btn" style="background: #E9A71A; color: #15324A">Send</button></div>
+      </section>
+
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">On the water</h2><span class="sub">Updated 7:07 AM</span></div>
+        <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 10px">
+          <div class="stat" style="background: #E3EEDB"><b style="color: #2F5A22">Good sailing</b><span class="sub">Partly sunny · 10% rain</span></div>
+          <div class="stat"><b>10–15 kt</b><span class="sub">Wind · gusts 20</span></div>
+          <div class="stat"><b>1–2 ft</b><span class="sub">Waves</span></div>
+          <div class="stat"><b>72°</b><span class="sub">Air at sail time</span></div>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px">
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">Getting there</h2><a href="#" style="font-size: 14px; font-weight: 600">Parking &amp; directions FAQ</a></div>
+          <a href="https://maps.google.com/?q=Monroe+Harbor+Chicago" aria-label="Open in Google Maps" style="display: block; position: relative; height: 170px; border-radius: 14px; overflow: hidden">
+            <svg width="100%" height="100%" viewBox="0 0 420 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="420" height="170" fill="#EFEADF"/><path d="M250 0 C245 50 275 90 255 170 L420 170 L420 0 Z" fill="#B9CCDA"/><path d="M0 60 H245" stroke="#fff" stroke-width="10"/><path d="M0 125 H255" stroke="#fff" stroke-width="8"/><path d="M150 0 V170" stroke="#fff" stroke-width="10"/><path d="M265 70 h60 M265 92 h60 M265 114 h50" stroke="#7F9DB4" stroke-width="4" stroke-linecap="round"/><g transform="translate(318 72)"><path d="M0 -26 c-9 0 -15 7 -15 15 c0 11 15 24 15 24 s15 -13 15 -24 c0 -8 -6 -15 -15 -15z" fill="#E9A71A"/><circle cx="0" cy="-11" r="5" fill="#fff"/></g></svg>
+            <span style="position: absolute; left: 10px; bottom: 10px; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: #15324A">Open in Google Maps ↗</span>
+          </a>
+          <div style="font-size: 15px; line-height: 1.5"><strong>Monroe Harbor, Gate 3 → Dock C.</strong> At the gate by 5:15 PM. Rideshare drop-off on Columbus Dr.</div>
+        </section>
+        <div style="display: flex; flex-direction: column; gap: 20px">
+          <section class="card">
+            <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">What to wear</h2><a href="#" style="font-size: 14px; font-weight: 600">FAQ</a></div>
+            <div style="font-size: 15px; line-height: 1.5">Soft-soled shoes and a warm layer for after sunset. It’s about 10° cooler on the water.</div>
+          </section>
+          <section class="card">
+            <h2 class="h2">Sushi on the boat</h2>
+            <div style="font-size: 15px; line-height: 1.5">Jenn makes an omakase-style spread once we’re anchored off the breakwall. Vegetarian and vegan plates are made to order.</div>
+            <a href="#" style="font-size: 15px; font-weight: 600">About all our special events →</a>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <aside style="display: flex; flex-direction: column; gap: 20px">
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">Your guests</h2><span class="sub">2 of 2</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: center"><div class="who"><span class="av av-g">A</span><div><div style="font-weight: 600">Ann Lee</div><div class="sub">On the boat · Vegan</div></div></div><a href="#" style="font-size: 14px; font-weight: 600">Edit</a></div>
+        <div style="display: flex; justify-content: space-between; align-items: center"><div class="who"><span class="av av-g">C</span><div><div style="font-weight: 600">Cy Park</div><div class="sub" style="color: #6E5200">#1 on the waitlist</div></div></div><a href="#" style="font-size: 14px; font-weight: 600">Edit</a></div>
+      </section>
+
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">What to bring</h2><span class="sub">Click to claim</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <span style="background: #15324A; color: #fff; border-radius: 999px; padding: 8px 12px; font-size: 15px; font-weight: 600">✓ Rosé · you</span>
+          <span style="background: #E3EEDB; color: #2F5A22; border-radius: 999px; padding: 8px 12px; font-size: 15px">Edamame · Marcus</span>
+          <span style="border: 1.5px dashed #C2B595; border-radius: 999px; padding: 7px 12px; font-size: 15px">+ Ice</span>
+          <span style="border: 1.5px dashed #C2B595; border-radius: 999px; padding: 7px 12px; font-size: 15px">+ Sake</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2">Who’s going</h2><span class="sub">11 of 12 aboard</span></div>
+        <div style="display: flex; gap: 3px"><sc-for list="{{seats}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+        <div class="lbl">Captains</div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px"><div class="who"><span class="av av-c">T</span>Tom</div><div class="who"><span class="av av-c">J</span>Jenn</div><div class="who"><span class="av av-c">D</span>Doug</div><div class="who"><span class="av av-c">J</span>Jeanne</div></div>
+        <div class="lbl">Passengers &amp; guests · 7 of 8</div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px">
+          <div class="who" style="font-weight: 700; color: #2F5A22"><span class="av av-m">P</span>You</div><div class="who"><span class="av av-g">A</span><span>Ann Lee <span class="sub">· your guest</span></span></div>
+          <div class="who"><span class="av av-p">M</span>Marcus Lee</div><div class="who"><span class="av av-g">B</span><span>Bo Diaz <span class="sub">· Marcus’s</span></span></div>
+          <div class="who"><span class="av av-p">D</span>Dana Ortiz</div><div class="who"><span class="av av-p">C</span>Chris Novak</div>
+          <div class="who"><span class="av av-g">E</span><span>Eli Ray <span class="sub">· Tom’s</span></span></div>
+        </div>
+        <div style="background: #F6F1E6; border-radius: 12px; padding: 10px 12px; font-size: 14px; color: #3E4C56">Waitlist: Cy Park (your guest), Sam Okafor</div>
+      </section>
+
+      <section class="card">
+        <h2 class="h2">Sail playlist</h2>
+        <div><div style="font-weight: 700">Sail · 2027-06-12 · Boatmakase</div><div class="sub">Tidal · 34 songs · synced to Spotify</div></div>
+        <div style="display: flex; gap: 8px"><button class="btn" style="flex: 1; background: #fff; border: 1px solid #DED5C0; color: #15324A">Open in Tidal</button><button class="btn" style="flex: 1; background: #fff; border: 1px solid #DED5C0; color: #15324A">Open in Spotify</button></div>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { seats: Array.from({ length: 12 }, (_, i) => i < 4 ? 's-c' : i < 8 ? 's-p' : i < 11 ? 's-g' : 's-o') };
+  }
+}
+</script>
+</body>
+</html>

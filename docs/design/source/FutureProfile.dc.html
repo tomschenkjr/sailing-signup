@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Passenger · Profile, music and alerts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.card{margin:14px 20px 0;background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-family: 'Newsreader', Georgia, serif;font-size:18px}
+.hint{margin:0;font-size: 14px;line-height:1.45;color:#5E6B73}
+.pref{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 15px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;cursor:pointer}
+.pref.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #ECE5D6}
+.sw{width:48px;height:28px;border-radius:14px;flex-shrink:0;position:relative;border:0;padding:0;cursor:pointer}
+.sw::after{content:'';position:absolute;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:#15324A}.sw.on::after{left:23px}.sw.off{background:#CFC4AE}.sw.off::after{left:3px}
+.chan{display:flex;gap:4px}
+.ch{border:1px solid #DED5C0;border-radius:8px;background:#fff;color:#3E4C56;font:600 13px 'Newsreader', Georgia, serif;padding:0 10px;min-height:36px;cursor:pointer}
+.ch.on{background:#15324A;border-color:#15324A;color:#fff}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;font-size: 13px;color:#5E6B73;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; display: flex; flex-direction: column">
+
+  <header style="padding: 20px 20px 0; display: flex; align-items: center; gap: 14px">
+    <span style="width: 60px; height: 60px; border-radius: 30px; background: #15324A; color: #fff; display: flex; align-items: center; justify-content: center; font: 600 26px 'Newsreader', Georgia, serif">P</span>
+    <div>
+      <h1 style="margin: 0; font: 600 28px 'Newsreader', Georgia, serif">Priya Raman</h1>
+      <div style="font-size: 15px; color: #5E6B73">priya@example.com · Passenger</div>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2 class="h2">Preferences</h2>
+    <p class="hint">Only captains see these. Change them anytime.</p>
+    <div role="group" aria-label="Preferences" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{prefs}}" as="p" hint-placeholder-count="7"><button class="{{p.cls}}" aria-pressed="{{p.on}}" onClick="{{p.toggle}}">{{p.label}}</button></sc-for>
+    </div>
+  </section>
+
+  <section class="card">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h2 class="h2">Music for the boat</h2>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15324A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    </div>
+    <p class="hint">Your favorites feed each sail’s playlist.</p>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px">
+      <span style="display: flex; align-items: center; gap: 2px; background: #F6F1E6; border: 1px solid #DED5C0; border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 15px">Khruangbin<button aria-label="Remove Khruangbin" style="border: 0; background: none; color: #5E6B73; width: 32px; height: 32px; font-size: 16px">×</button></span>
+      <span style="display: flex; align-items: center; gap: 2px; background: #F6F1E6; border: 1px solid #DED5C0; border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 15px">Yacht rock<button aria-label="Remove Yacht rock" style="border: 0; background: none; color: #5E6B73; width: 32px; height: 32px; font-size: 16px">×</button></span>
+      <span style="display: flex; align-items: center; gap: 2px; background: #F6F1E6; border: 1px solid #DED5C0; border-radius: 999px; padding: 4px 4px 4px 12px; font-size: 15px">Anderson .Paak<button aria-label="Remove Anderson .Paak" style="border: 0; background: none; color: #5E6B73; width: 32px; height: 32px; font-size: 16px">×</button></span>
+    </div>
+    <label style="display: flex; border: 1px solid #DED5C0; border-radius: 12px; padding: 0 12px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add an artist or genre</span><input placeholder="Add an artist, song or genre" style="flex: 1; border: 0; font: 15px 'Newsreader', Georgia, serif; padding: 12px 0; outline: none"></label>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; justify-content: space-between; background: #E3EEDB; border-radius: 12px; padding: 10px 12px">
+        <span style="font-size: 15px"><strong>Tidal</strong> · connected · 40 favorite tracks</span>
+        <button style="border: 0; background: none; color: #2F5A22; font: 600 14px 'Newsreader', Georgia, serif; min-height: 36px">Disconnect</button>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; border: 1px solid #DED5C0; border-radius: 12px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px">Connect Spotify</button>
+        <button style="flex: 1; border: 1px solid #DED5C0; border-radius: 12px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px">Connect Apple Music</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" style="gap: 0">
+    <h2 class="h2" style="margin-bottom: 4px">Alerts</h2>
+    <p class="hint" style="margin-bottom: 6px">Choose what you hear about, and how.</p>
+    <sc-for list="{{alerts}}" as="a" hint-placeholder-count="5">
+      <div class="row">
+        <div style="min-width: 0"><div style="font-weight: 600; font-size: 15px">{{a.title}}</div><div style="font-size: 14px; color: #5E6B73">{{a.hint}}</div></div>
+        <div class="chan" role="group" aria-label="{{a.title}} channels">
+          <button class="{{a.emailCls}}" aria-pressed="{{a.email}}" onClick="{{a.toggleEmail}}">Email</button>
+          <button class="{{a.textCls}}" aria-pressed="{{a.text}}" onClick="{{a.toggleText}}">Text</button>
+        </div>
+      </div>
+    </sc-for>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px">
+      <div><div style="font-weight: 600; font-size: 15px">Mobile for texts</div><div style="font-size: 14px; color: #3D6B2E">(312) 555-0142 · verified</div></div>
+      <button style="border: 1px solid #DED5C0; border-radius: 10px; background: #fff; color: #15324A; font: 600 14px 'Newsreader', Georgia, serif; padding: 0 12px; min-height: 40px">Change</button>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid #ECE5D6; margin-top: 12px">
+      <div><div style="font-weight: 600; font-size: 15px">Email for sign-in and alerts</div><div style="font-size: 14px; color: #5E6B73">priya@example.com · we’ll send a code to the new address</div></div>
+      <button style="border: 1px solid #DED5C0; border-radius: 10px; background: #fff; color: #15324A; font: 600 14px 'Newsreader', Georgia, serif; padding: 0 12px; min-height: 40px">Change</button>
+    </div>
+  </section>
+
+  <div style="margin: 18px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <button style="border: 0; border-radius: 14px; background: #E9A71A; color: #15324A; font: 600 17px 'Newsreader', Georgia, serif; min-height: 52px">Save</button>
+    <button style="border: 1px solid #DED5C0; border-radius: 14px; background: #fff; color: #15324A; font: 600 16px 'Newsreader', Georgia, serif; min-height: 48px">Sign out</button>
+  </div>
+
+  <div style="flex: 1"></div>
+  <nav aria-label="Main" style="margin-top: 24px; background: #fff; border-top: 1px solid #DED5C0; display: flex; padding: 6px 8px 10px">
+    <a href="FutureHome.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14"/><path d="M12 4l7 11h-7"/><path d="M11 6l-5 9h5"/><path d="M3 19c3 2 15 2 18 0"/></svg>Sails</a>
+    <a href="#" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4l11 5V5L4 10z"/><path d="M15 9a3 3 0 0 1 0 6"/></svg>News</a>
+    <a href="FutureFaq.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg>FAQ</a>
+    <a href="FutureProfile.dc.html" aria-current="page" class="tab" style="color: #15324A; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      prefs: { Vegetarian: true, 'Motion sensitive': true },
+      ch: { newSails: ['email'], mySeat: ['email', 'text'], reminders: ['text'], chat: [], news: ['email'] },
+    };
+  }
+  renderVals() {
+    const st = this.state;
+    const labels = ['Motion sensitive', 'Vegetarian', 'Pescatarian', 'Non-alcoholic', 'Gluten-free', 'Halal', 'Pork-free'];
+    const flip = (key, c) => {
+      const cur = st.ch[key];
+      this.setState({ ch: { ...st.ch, [key]: cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c] } });
+    };
+    const rows = [
+      ['newSails', 'New sails', 'When captains post a date'],
+      ['mySeat', 'My seat', 'Off the waitlist, invites, changes'],
+      ['reminders', 'Reminders', 'Morning of each sail · reply OUT to drop'],
+      ['chat', 'Boat chat', 'Messages on my sails'],
+      ['news', 'Announcements', 'News for everyone'],
+    ];
+    return {
+      prefs: labels.map((label) => ({
+        label, on: Boolean(st.prefs[label]), cls: st.prefs[label] ? 'pref on' : 'pref',
+        toggle: () => this.setState({ prefs: { ...st.prefs, [label]: !st.prefs[label] } }),
+      })),
+      alerts: rows.map(([key, title, hint]) => {
+        const email = st.ch[key].includes('email'), text = st.ch[key].includes('text');
+        return { title, hint, email, text, emailCls: email ? 'ch on' : 'ch', textCls: text ? 'ch on' : 'ch',
+          toggleEmail: () => flip(key, 'email'), toggleText: () => flip(key, 'text') };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>

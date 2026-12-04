@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Captain · Post a sail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.card{margin:0 20px;background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;font-size: 15px;font-weight:600;color:#3E4C56}
+.field input,.field textarea,.field select{font: 16px 'Newsreader', Georgia, serif;color:#15324A;border:1px solid #DED5C0;border-radius:12px;padding:11px 12px;background:#fff;resize:none}
+.pill{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 15px 'Newsreader', Georgia, serif;padding:0 13px;min-height:44px;cursor:pointer}
+.pill.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.seat{display:block;flex:1;height:20px;border-radius:5px}
+.s-c{background:#15324A}.s-h{box-shadow:inset 0 0 0 2px #E9A71A}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.step{width:44px;height:44px;border:1px solid #DED5C0;border-radius:12px;background:#fff;font:600 21px 'Newsreader', Georgia, serif;color:#15324A;cursor:pointer}
+.sw{width:48px;height:28px;border-radius:14px;flex-shrink:0;position:relative;border:0;padding:0;cursor:pointer}
+.sw::after{content:'';position:absolute;top:3px;width:22px;height:22px;border-radius:11px;background:#fff}
+.sw.on{background:#E9A71A}.sw.on::after{left:23px}.sw.off{background:#CFC4AE}.sw.off::after{left:3px}
+.hint{margin:0;font-size: 13px;color:#5E6B73}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; display: flex; flex-direction: column; gap: 14px; padding-bottom: 28px">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 0">
+    <a href="FutureCaptainSail.dc.html" style="font-size: 15px; font-weight: 600; padding: 10px 8px; text-decoration: none">Cancel</a>
+    <span style="font: 600 19px 'Newsreader', Georgia, serif">New sail</span>
+    <a href="FutureImport.dc.html" style="font-size: 15px; font-weight: 600; padding: 10px 8px; text-decoration: none">Import</a>
+  </header>
+
+  <section class="card">
+    <label class="field">Title<input value="Evening sail"></label>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <label class="field">Date<input value="Sat, Jun 12"></label>
+      <label class="field">Starts<input value="5:30 PM"></label>
+    </div>
+    <div class="field" role="group" aria-label="Length">Length
+      <div style="display: flex; gap: 8px"><button class="pill">2 hr</button><button class="pill on" aria-pressed="true">3 hr</button><button class="pill">4 hr</button><button class="pill">Custom</button></div>
+    </div>
+    <label class="field">Meeting spot<input value="Monroe Harbor, Gate 3, Dock C"></label>
+    <p class="hint" style="margin-top: -6px">Filled in from your last sail. Passengers get a map link.</p>
+  </section>
+
+  <section class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600; color: #3E4C56">Special event</span><a href="FutureCaptains.dc.html" style="font-size: 14px; font-weight: 600">Edit list</a></div>
+    <div role="radiogroup" aria-label="Special event" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{events}}" as="e" hint-placeholder-count="5"><button class="{{e.cls}}" role="radio" aria-checked="{{e.on}}" onClick="{{e.pick}}">{{e.label}}</button></sc-for>
+    </div>
+    <p style="margin: 0; font-size: 15px; color: #2C5A7E">{{eventDesc}}</p>
+    <label class="field">Details<textarea rows="2">Meet 15 minutes early.</textarea></label>
+    <div class="field">What to bring
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid #15324A; border-radius: 12px; padding: 6px">
+        <span style="background: #F6F1E6; border: 1px solid #DED5C0; border-radius: 999px; padding: 6px 12px; font-size: 15px; font-weight: 500">Sake ×</span>
+        <span style="background: #F6F1E6; border: 1px solid #DED5C0; border-radius: 999px; padding: 6px 12px; font-size: 15px; font-weight: 500">Ice ×</span>
+        <input placeholder="Type, then Enter" aria-label="Add an item" style="flex: 1; min-width: 100px; border: 0; font: 15px 'Newsreader', Georgia, serif; padding: 8px 4px; outline: none">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600; color: #3E4C56">Seats</span><span style="font: 600 17px 'Newsreader', Georgia, serif">{{open}} passenger seats</span></div>
+    <div style="display: flex; gap: 4px"><sc-for list="{{seats}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+    <div role="group" aria-label="Captains aboard" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{captains}}" as="c" hint-placeholder-count="4"><button class="{{c.cls}}" aria-pressed="{{c.on}}" onClick="{{c.toggle}}">{{c.label}}</button></sc-for>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div><div style="font-weight: 600; font-size: 15px">Held seats</div><div class="hint">For captains’ own guests</div></div>
+      <div style="display: flex; align-items: center; gap: 4px"><button class="step" aria-label="One fewer held seat" onClick="{{lessHeld}}">−</button><span style="width: 32px; text-align: center; font: 600 22px 'Newsreader', Georgia, serif">{{held}}</span><button class="step" aria-label="One more held seat" onClick="{{moreHeld}}">+</button></div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div><div style="font-weight: 600; font-size: 15px">Guests per passenger</div><div class="hint">Default from the Captains menu</div></div>
+      <div style="display: flex; align-items: center; gap: 4px"><button class="step" aria-label="Fewer guests" onClick="{{lessGuests}}">−</button><span style="width: 32px; text-align: center; font: 600 22px 'Newsreader', Georgia, serif">{{guests}}</span><button class="step" aria-label="More guests" onClick="{{moreGuests}}">+</button></div>
+    </div>
+  </section>
+
+  <section class="card" style="gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+      <div><div style="font-weight: 600; font-size: 15px">Announce this sail</div><div class="hint">{{audience}}</div></div>
+      <button class="{{notifyCls}}" role="switch" aria-checked="{{notify}}" aria-label="Announce this sail" onClick="{{toggleNotify}}"></button>
+    </div>
+    <div style="border-top: 1px solid #ECE5D6"></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+      <div><div style="font-weight: 600; font-size: 15px">Sail-day reminders</div><div class="hint">9:00 AM the day of, to everyone aboard</div></div>
+      <button class="sw on" role="switch" aria-checked="true" aria-label="Sail-day reminders"></button>
+    </div>
+  </section>
+
+  <div style="margin: 0 20px"><button style="width: 100%; border: 0; border-radius: 14px; background: #E9A71A; color: #15324A; font: 600 17px 'Newsreader', Georgia, serif; min-height: 54px; cursor: pointer">{{cta}}</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { event: 'Boatmakase', aboard: { Tom: true, Jenn: true, Doug: true, Jeanne: true }, held: 1, guests: 2, notify: true };
+  }
+  renderVals() {
+    const st = this.state;
+    const names = ['Tom', 'Jenn', 'Doug', 'Jeanne'];
+    const nCapt = names.filter((n) => st.aboard[n]).length;
+    const open = Math.max(0, 12 - nCapt - st.held);
+    const desc = { None: 'No special event.', Boatmakase: 'Sushi served on the boat', Fireworks: 'Watch the show from the water', 'Air & Water Show': 'Watch the jets from the lake', Sunset: 'An evening sail timed for sunset' };
+    return {
+      events: Object.keys(desc).map((label) => ({ label, on: st.event === label, cls: st.event === label ? 'pill on' : 'pill', pick: () => this.setState({ event: label }) })),
+      eventDesc: desc[st.event],
+      captains: names.map((label) => ({ label: st.aboard[label] ? '✓ ' + label : label, on: Boolean(st.aboard[label]), cls: st.aboard[label] ? 'pill on' : 'pill',
+        toggle: () => this.setState({ aboard: { ...st.aboard, [label]: !st.aboard[label] } }) })),
+      seats: Array.from({ length: 12 }, (_, i) => (i < nCapt ? 's-c' : i < nCapt + st.held ? 's-h' : 's-o')),
+      open, held: st.held, guests: st.guests,
+      lessHeld: () => this.setState({ held: Math.max(0, st.held - 1) }),
+      moreHeld: () => this.setState({ held: Math.min(12 - nCapt, st.held + 1) }),
+      lessGuests: () => this.setState({ guests: Math.max(0, st.guests - 1) }),
+      moreGuests: () => this.setState({ guests: Math.min(5, st.guests + 1) }),
+      notify: st.notify, notifyCls: st.notify ? 'sw on' : 'sw off',
+      toggleNotify: () => this.setState({ notify: !st.notify }),
+      audience: st.notify ? '23 people: 18 by email, 9 by text' : 'Nobody is told; share the link yourself',
+      cta: st.notify ? 'Post sail and tell 23 people' : 'Post sail quietly',
+    };
+  }
+}
+</script>
+</body>
+</html>

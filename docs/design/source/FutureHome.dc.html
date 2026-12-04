@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Passenger · Sails</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}a:hover{color: #8A5A00}
+.seat{display:block;flex:1;height:8px;border-radius:3px}
+.s-c{background:#15324A}.s-p{background:#2C5A7E}.s-g{background:#9FBBD2}.s-h{box-shadow:inset 0 0 0 2px #E9A71A}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.on-dark .s-c{background:#fff}.on-dark .s-p{background:#9FBBD2}.on-dark .s-g{background:#DED5C0}.on-dark .s-o{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
+.tix{background:#fff;border:1px solid #DED5C0;border-radius:18px;display:flex;overflow:hidden}
+.stub{width:76px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-right:2px dashed #DED5C0;padding:14px 0}
+.dow{font-size: 13px;font-weight:600;letter-spacing:1px;color:#5E6B73}.dom{font-family: 'Newsreader', Georgia, serif;font-size:30px;font-weight:700;line-height:1}
+.tag{background:#FBEFD0;color:#7A5500;font-size: 12px;font-weight:700;padding:3px 8px;border-radius:999px}
+.meta{font-size: 14px;color:#5E6B73;display:flex;align-items:center;gap:4px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;font-size: 13px;color:#5E6B73;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1300px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; display: flex; flex-direction: column">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#15324A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14"/><path d="M12 4l7 11h-7"/><path d="M11 6l-5 9h5"/><path d="M3 19c3 2 15 2 18 0"/></svg>
+      <span style="font-family: 'Newsreader', Georgia, serif; font-weight: 700; font-size: 18px">Sailing Signup</span>
+    </div>
+    <a href="FutureProfile.dc.html" aria-label="Your profile" style="width: 40px; height: 40px; border-radius: 20px; background: #15324A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; text-decoration: none">P</a>
+  </header>
+
+  <div style="padding: 8px 20px 0">
+    <h1 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 30px; letter-spacing: -0.5px">Hi Priya</h1>
+    <p style="margin: 4px 0 0; color: #5E6B73; font-size: 15px">You’re on 1 sail with 2 guests, and waiting on 1.</p>
+  </div>
+
+  <a href="FutureSail.dc.html" class="on-dark" style="margin: 20px 20px 0; border-radius: 20px; background: #15324A; color: #fff; padding: 20px; display: flex; flex-direction: column; gap: 12px; text-decoration: none">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #C9D6E0">Tomorrow</span>
+      <span style="background: #E3EEDB; color: #3D6B2E; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px">You + 2 guests aboard</span>
+    </div>
+    <div>
+      <div style="font-family: 'Newsreader', Georgia, serif; font-size: 34px; font-weight: 700; line-height: 1">Sat, Jun 12</div>
+      <div style="margin-top: 6px; font-size: 16px; color: #C9D6E0">5:30 – 8:30 PM</div>
+      <div style="margin-top: 4px; font-size: 15px; color: #C9D6E0; display: flex; align-items: center; gap: 6px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Monroe Harbor · Dock C</div>
+    </div>
+    <div style="font-size: 15px; color: #C9D6E0"><strong style="color: #fff">Boatmakase:</strong> Fresh sushi.</div>
+    <div style="display: flex; gap: 3px"><sc-for list="{{hero}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.15); padding-top: 12px">
+      <span style="font-size: 15px"><strong>Good sailing</strong> · 10–15 kt · 1–2 ft · 72°</span>
+      <span style="font-size: 15px; font-weight: 600; color: #E9A71A">Details →</span>
+    </div>
+  </a>
+
+  <div style="padding: 26px 20px 0; display: flex; align-items: baseline; justify-content: space-between">
+    <h2 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 20px">Upcoming sails</h2>
+    <span style="font-size: 14px; color: #5E6B73">June – August</span>
+  </div>
+  <div role="tablist" aria-label="Filter sails" style="margin: 12px 20px 0; display: flex; gap: 8px">
+    <button role="tab" aria-selected="true" style="border: 0; border-radius: 999px; background: #15324A; color: #fff; font: 600 15px 'Newsreader', Georgia, serif; padding: 0 16px; min-height: 44px">All</button>
+    <button role="tab" aria-selected="false" style="border: 1px solid #DED5C0; border-radius: 999px; background: #fff; color: #15324A; font: 500 15px 'Newsreader', Georgia, serif; padding: 0 16px; min-height: 44px">Special events</button>
+    <button role="tab" aria-selected="false" style="border: 1px solid #DED5C0; border-radius: 999px; background: #fff; color: #15324A; font: 500 15px 'Newsreader', Georgia, serif; padding: 0 16px; min-height: 44px">My sails</button>
+  </div>
+
+  <div style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <article class="tix">
+      <div class="stub"><span class="dow">SUN</span><span class="dom">13</span><span class="dow">JUN</span></div>
+      <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+        <div>
+          <div style="font-weight: 600; font-size: 16px">Evening sail</div>
+          <div class="meta" style="margin-top: 2px">6:00 – 9:00 PM · Dock C</div>
+        </div>
+        <div style="display: flex; gap: 3px"><sc-for list="{{card1}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+        <div style="font-size: 14px; color: #3D6B2E; font-weight: 600">3 of 7 seats open · bring up to 2 guests</div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span class="meta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Weather the day before</span>
+          <a href="FutureJoin.dc.html" style="border-radius: 12px; background: #E9A71A; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; padding: 0 14px; min-height: 44px; display: flex; align-items: center; text-decoration: none">Count me in</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="tix">
+      <div class="stub"><span class="dow">SAT</span><span class="dom">19</span><span class="dow">JUN</span></div>
+      <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+        <div>
+          <div style="font-weight: 600; font-size: 16px">Holiday sail</div>
+          <div style="font-size: 14px; color: #3E4C56; margin-top: 2px"><strong>Fireworks:</strong> Show from the water.</div>
+          <div class="meta" style="margin-top: 2px">8:00 – 10:30 PM · Dock C</div>
+        </div>
+        <div style="display: flex; gap: 3px"><sc-for list="{{card2}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span style="background: #FBF1CF; color: #6E5200; font-size: 14px; font-weight: 700; padding: 6px 10px; border-radius: 999px">You’re #2 on the waitlist</span>
+          <a href="FutureSail.dc.html" style="font-size: 15px; font-weight: 600; padding: 12px 4px">Details</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="tix">
+      <div class="stub"><span class="dow">SAT</span><span class="dom">21</span><span class="dow">AUG</span></div>
+      <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0">
+        <div>
+          <div style="font-weight: 600; font-size: 16px">Saturday sail</div>
+          <div style="font-size: 14px; color: #3E4C56; margin-top: 2px"><strong>Air &amp; Water Show:</strong> Jets over the lake.</div>
+          <div class="meta" style="margin-top: 2px">11:00 AM – 4:00 PM · Dock C</div>
+        </div>
+        <div style="display: flex; gap: 3px"><sc-for list="{{card3}}" as="s" hint-placeholder-count="12"><span class="seat {{s}}"></span></sc-for></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span style="font-size: 14px; color: #7A5500; font-weight: 600">Full · 4 waiting</span>
+          <button style="border: 1.5px solid #15324A; border-radius: 12px; background: #fff; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; padding: 0 14px; min-height: 44px">Join waitlist</button>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div style="margin: 14px 20px 0; display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #5E6B73">
+    <span style="display: flex; align-items: center; gap: 6px"><span class="seat s-c" style="width: 14px; flex: none"></span>Captains</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span class="seat s-p" style="width: 14px; flex: none"></span>Passengers</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span class="seat s-g" style="width: 14px; flex: none"></span>Guests</span>
+    <span style="display: flex; align-items: center; gap: 6px"><span class="seat s-o" style="width: 14px; flex: none"></span>Open · 12 max aboard</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <nav aria-label="Main" style="margin-top: 24px; background: #fff; border-top: 1px solid #DED5C0; display: flex; padding: 6px 8px 10px">
+    <a href="FutureHome.dc.html" aria-current="page" class="tab" style="color: #15324A; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14"/><path d="M12 4l7 11h-7"/><path d="M11 6l-5 9h5"/><path d="M3 19c3 2 15 2 18 0"/></svg>Sails</a>
+    <a href="#" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4l11 5V5L4 10z"/><path d="M15 9a3 3 0 0 1 0 6"/></svg>News</a>
+    <a href="FutureFaq.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg>FAQ</a>
+    <a href="FutureProfile.dc.html" class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const seats = (c, p, g, h) => Array.from({ length: 12 }, (_, i) =>
+      i < c ? 's-c' : i < c + p ? 's-p' : i < c + p + g ? 's-g' : i < c + p + g + h ? 's-h' : 's-o');
+    return { hero: seats(4, 4, 3, 0), card1: seats(4, 3, 1, 1), card2: seats(4, 6, 1, 1), card3: seats(4, 5, 3, 0) };
+  }
+}
+</script>
+</body>
+</html>

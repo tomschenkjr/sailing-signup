@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts · Texts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.day{align-self:center;font-size: 12px;font-weight:600;color:#857F72;margin:10px 0 2px}
+.in{align-self:flex-start;max-width:78%;background:#E9ECEF;color:#111;border-radius:18px 18px 18px 6px;padding:9px 13px;font-size:15px;line-height:1.38}
+.out{align-self:flex-end;max-width:70%;background:#1A7CF4;color:#fff;border-radius:18px 18px 6px 18px;padding:9px 13px;font-size:15px;line-height:1.38}
+.lbl{align-self:flex-start;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#7A5500;background:#FBEFD0;border-radius:999px;padding:2px 8px;margin-top:6px}
+.in a{color:#0B5BC4}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; box-sizing: border-box; background: #fff; font-family: -apple-system, system-ui, sans-serif; color: #111; display: flex; flex-direction: column">
+  <header style="padding: 18px 16px 12px; border-bottom: 1px solid #E5E8EB; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #F7F8F9">
+    <span style="width: 44px; height: 44px; border-radius: 22px; background: #15324A; color: #fff; display: flex; align-items: center; justify-content: center; font: 600 17px 'Newsreader', Georgia, serif">SS</span>
+    <span style="font-size: 14px; font-weight: 600">Sailing signup</span>
+    <span style="font-size: 12px; color: #857F72">(312) 555-0199</span>
+  </header>
+
+  <div style="padding: 8px 12px 20px; display: flex; flex-direction: column; gap: 6px">
+    <span class="day">Mon, Jun 1 · 6:02 PM</span>
+    <span class="lbl">New sail</span>
+    <span class="in">⛵ New sail: Sat Jun 12, 5:30–8:30 PM, Boatmakase (sushi on the boat). 7 seats. Sign up: <a href="#">sail.link/j12</a></span>
+
+    <span class="day">Tue, Jun 2 · 8:15 AM</span>
+    <span class="lbl" style="background: #E3EEDB; color: #2F5A22">My seat</span>
+    <span class="in">You’re on the boat for Sat Jun 12, 5:30 PM, with your guest Ann. Your guest Cy is #1 on the waitlist.</span>
+
+    <span class="day">Thu, Jun 10 · 9:40 PM</span>
+    <span class="lbl" style="background: #E3EBF1; color: #2C5A7E">Announcement</span>
+    <span class="in">From Tom: Fireworks sails for Jul 4 are posted. Seats go fast. <a href="#">sail.link/news</a></span>
+
+    <span class="day">Sat, Jun 12 · 9:00 AM</span>
+    <span class="lbl" style="background: #FBF3DE">Sail-day reminder</span>
+    <span class="in">Sailing today 5:30 PM 🌤 Good sailing: 10–15 kt, waves 1–2 ft, 72°. Gate 3, Monroe Harbor, by 5:15: <a href="#">sail.link/map</a><br>You’re bringing: Rosé.<br>Reply OUT if you can’t make it.</span>
+
+    <span class="day">Sat, Jun 12 · 11:02 AM</span>
+    <span class="lbl">Boat chat</span>
+    <span class="in">Boat chat (Jun 12) · Tom: Wind looks great. Bring a layer for the ride back. <a href="#">sail.link/j12</a></span>
+
+    <span class="day">Sat, Jun 12 · 2:14 PM</span>
+    <span class="out">OUT</span>
+    <span class="in">Got it. You’re off the Sat Jun 12 sail and your seat went to the next person. Ann is still going unless you remove her: reply GUESTS OUT to remove her too.</span>
+    <span class="out">GUESTS OUT</span>
+    <span class="in">Done. Ann’s seat is released too. See you next time ⛵</span>
+
+    <span class="day">Wed, Jul 14 · 7:30 PM</span>
+    <span class="lbl" style="background: #FBE3DD; color: #A23A1D">Cancelled</span>
+    <span class="in">Cancelled: Sat Jul 17 sail. Tom says: small-craft advisory, 5–7 ft waves. Your seat is released, nothing to do.</span>
+
+    <span class="day">Thu, Jul 15 · 8:00 AM</span>
+    <span class="out">HELP</span>
+    <span class="in">Sailing signup: sail alerts for Tom’s boat. Reply OUT on sail day to give up your seat, STOP to end texts. Msg &amp; data rates may apply.</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="margin: 0 12px 16px; border: 1px solid #D9DEE3; border-radius: 20px; padding: 9px 14px; font-size: 15px; color: #9AA5AE">Text message</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

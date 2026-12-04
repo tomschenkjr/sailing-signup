@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Future · Reminders by text and email</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.bub{max-width:270px;border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.4}
+.in{background:#E9EDF0;color:#15324A;align-self:flex-start;border-bottom-left-radius:6px}
+.out{background:#15324A;color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.lbl{font-size: 13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#5E6B73}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; box-sizing: border-box; background: #F6F1E6; font-family: 'Newsreader', Georgia, serif; color: #15324A; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+
+  <div>
+    <h1 style="margin: 0; font: 600 26px 'Newsreader', Georgia, serif">Sail-day reminders</h1>
+    <p style="margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: #5E6B73">Sent the morning of each sail to everyone aboard who wants them. Replying OUT, or tapping “Can’t make it,” frees the seat for the waitlist.</p>
+  </div>
+
+  <div class="lbl">Text message</div>
+  <section aria-label="Text message example" style="background: #fff; border: 1px solid #DED5C0; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+    <div style="text-align: center; font-size: 13px; color: #5E6B73">Sailing Signup · Today 9:00 AM</div>
+    <div class="bub in">Sail today! Boatmakase 5:30 PM, Monroe Harbor Gate 3, Dock C. Good sailing: 10–15 kt, 72°. You + Ann Lee are aboard.<br><br>Details: sail.example/s/jun12<br>Can’t make it? Reply OUT.</div>
+    <div class="bub out">OUT</div>
+    <div class="bub in">Got it. Your seat and Ann’s went to the waitlist. Hope to see you next time!</div>
+  </section>
+
+  <div class="lbl">Email</div>
+  <section aria-label="Email example" style="background: #fff; border: 1px solid #DED5C0; border-radius: 18px; overflow: hidden">
+    <div style="padding: 12px 16px; border-bottom: 1px solid #ECE5D6; font-size: 14px; color: #5E6B73">From <strong style="color: #15324A">Sailing Signup</strong> · Today 9:00 AM</div>
+    <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font: 600 20px 'Newsreader', Georgia, serif">Today: Boatmakase at 5:30 PM</div>
+      <div style="font-size: 15px; line-height: 1.5; color: #3E4C56">Monroe Harbor, Gate 3, Dock C. Arrive by 5:15.<br>Good sailing · 10–15 kt · waves 1–2 ft · 72°<br>You’re bringing: <strong>Rosé</strong></div>
+      <div style="display: flex; gap: 8px">
+        <a href="FutureSail.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #15324A; color: #fff; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px; text-decoration: none">Open the sail</a>
+        <a href="#" style="flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1.5px solid #DED5C0; color: #15324A; font: 600 15px 'Newsreader', Georgia, serif; min-height: 44px; text-decoration: none">Can’t make it</a>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5E6B73">“Can’t make it” asks once to confirm, then frees your seat. Change reminders on your Profile.</p>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
