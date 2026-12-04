@@ -19,6 +19,8 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   const [tag, setTag] = useState('');
   const [events, setEvents] = useState<EventType[]>([]);
   const [details, setDetails] = useState('');
+  const [location, setLocation] = useState('');
+  const [mapPin, setMapPin] = useState('');
   const [bringNote, setBringNote] = useState<string | null>(null);   // legacy free-text note, kept as-is
   const [chips, setChips] = useState<string[]>([]);
   const [existingItems, setExistingItems] = useState<BringItem[]>([]);
@@ -51,6 +53,9 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const s = data as Sail | null;
         if (!s) return;
         setTitle(s.title); setStart(toLocalInput(s.starts_at)); setEnd(toLocalInput(s.ends_at));
+        setLocation(s.location ?? '');
+        setMapPin(s.meeting_latitude != null && s.meeting_longitude != null
+          ? `${s.meeting_latitude}, ${s.meeting_longitude}` : '');
         setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit);
       });
       supabase.from('bring_items').select('*').eq('sail_id', sailId).order('created_at').then(({ data }) => {
@@ -67,8 +72,23 @@ export default function SailForm({ sailId }: { sailId?: string }) {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
+      const place = location.trim();
+      let latitude: number | null = null;
+      let longitude: number | null = null;
+      if (place && mapPin.trim()) {
+        const coordinates = mapPin.split(',').map((value) => value.trim());
+        const [lat, lon] = coordinates.map(Number);
+        if (coordinates.length !== 2 || coordinates.some((value) => !value)
+          || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) {
+          throw new Error('Enter the map pin as latitude, longitude (for example 41.875933, -87.610233).');
+        }
+        latitude = lat;
+        longitude = lon;
+      }
+      const meetingSpot = { p_location: place || null, p_latitude: latitude, p_longitude: longitude };
       if (editing) {
-        await rpc('update_sail', {
+        await rpc('update_sail_with_meeting_spot', {
+          ...meetingSpot,
           p_sail: sailId, p_title: title, p_starts_at: new Date(start).toISOString(), p_ends_at: endIso(),
           p_event_tag: tag, p_details: details || null, p_bring_note: bringNote, p_guest_limit: guestLimit,
         });
@@ -79,7 +99,8 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         for (const label of added) await rpc('add_bring_item', { p_sail: sailId, p_label: label, p_claim: false });
         navigate(`/sail/${sailId}`);
       } else {
-        const id = await rpc<string>('create_sail', {
+        const id = await rpc<string>('create_sail_with_meeting_spot', {
+          ...meetingSpot,
           p_title: title, p_starts_at: new Date(start).toISOString(), p_ends_at: endIso(),
           p_event_tag: tag || null, p_details: details || null, p_bring_note: null,
           p_held_seats: held, p_captain_ids: [...aboard], p_notify: notify, p_bring_items: chips, p_guest_limit: guestLimit,
@@ -129,6 +150,13 @@ export default function SailForm({ sailId }: { sailId?: string }) {
             </FormField>
           )}
         </div>
+        <FormField label="Meeting spot (optional)" hint="Include the harbor, gate, and dock or slip if you know them.">
+          {(control) => <input {...control} value={location} maxLength={300} onChange={(event) => setLocation(event.target.value)} />}
+        </FormField>
+        {location.trim() && <FormField label="Map pin (optional)" hint="Paste latitude, longitude from a map to show a preview of the exact spot.">
+          {(control) => <input {...control} value={mapPin} onChange={(event) => setMapPin(event.target.value)}
+            placeholder="41.875933, -87.610233" />}
+        </FormField>}
       </Section>
 
       <Section title="Special event" right={<a className="link captain-back" href="#/captains">Edit event list</a>}>

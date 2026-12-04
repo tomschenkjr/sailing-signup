@@ -7,6 +7,7 @@ import type { EventType, PreferenceOption, Profile } from '../lib/types';
 import { EditableList, ErrorNote, Section, useLoader } from '../components';
 import { Button, FormField } from '../ui/controls';
 import { Avatar } from '../ui/seating';
+import { EventImageEditor } from './EventImageEditor';
 import '../styles/captain.css';
 
 // #15: the captains-only area (formerly "Admin").
@@ -15,7 +16,7 @@ export default function Captains() {
   const { data, error, setError, busy, act } = useLoader(async () => {
     const [people, events, prefs, settings] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at'),
-      supabase.from('event_types').select('id, name, description').order('name'),
+      supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
       supabase.from('preference_options').select('id, label').order('label'),
       supabase.from('settings').select('default_guest_limit').maybeSingle(),
     ]);
@@ -154,6 +155,7 @@ function EventList({ events, busy, act }: {
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
+  const [details, setDetails] = useState('');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
 
@@ -165,10 +167,17 @@ function EventList({ events, busy, act }: {
             {editing === ev.id ? (
               <form className="stack-s" onSubmit={(e) => {
                 e.preventDefault();
-                act(() => rpc('update_event_type', { p_id: ev.id, p_name: name, p_description: desc })).then(() => setEditing(null));
+                void act(async () => {
+                  await rpc('update_event_type_details', { p_id: ev.id, p_name: name, p_description: desc, p_details: details });
+                  setEditing(null);
+                });
               }}>
                 <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
                 <label>Description<input value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Sushi served on the boat" /></label>
+                <FormField label="Event details">
+                  {(field) => <textarea {...field} value={details} maxLength={2500} rows={4}
+                    onChange={(event) => setDetails(event.target.value)} />}
+                </FormField>
                 <div className="row gap-s">
                   <button className="small-btn primary" disabled={busy || !name.trim()}>Save</button>
                   <button type="button" className="small-btn link" onClick={() => setEditing(null)}>Cancel</button>
@@ -182,13 +191,14 @@ function EventList({ events, busy, act }: {
                 </div>
                 <div className="captain-actions">
                   <Button variant="ghost" disabled={busy} aria-label={`Edit ${ev.name}`}
-                    onClick={() => { setEditing(ev.id); setName(ev.name); setDesc(ev.description ?? ''); }}>Edit</Button>
+                    onClick={() => { setEditing(ev.id); setName(ev.name); setDesc(ev.description ?? ''); setDetails(ev.details ?? ''); }}>Edit</Button>
                   <Button variant="ghost" className="captain-remove" disabled={busy} aria-label={`Delete ${ev.name}`} onClick={() =>
                     confirm(`Remove “${ev.name}” from the list? Sails already tagged with it keep the tag.`) &&
                     act(() => rpc('delete_event_type', { p_id: ev.id }))}>Delete</Button>
                 </div>
               </div>
             )}
+            <EventImageEditor event={ev} busy={busy} act={act} />
           </li>
         ))}
         {events.length === 0 && <li className="muted small">Nothing on the list yet.</li>}

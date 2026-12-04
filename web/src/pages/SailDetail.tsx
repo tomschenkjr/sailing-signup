@@ -4,10 +4,11 @@ import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
 import { displayName, fmtDay, fmtRange } from '../lib/format';
 import type {
-  Announcement, BringItem, Forecast, GuestDetail, Member, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
+  Announcement, BringItem, EventType, Forecast, GuestDetail, Member, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
 } from '../lib/types';
 import { ChipInput, ErrorNote, MessageItem, Section, useLoader, WeatherPanel } from '../components';
-import { PlanYourDay } from '../plan';
+import { SailDaySections } from '../plan';
+import type { FaqQuestion } from '../lib/faq';
 import { Button, FormField } from '../ui/controls';
 import { Avatar, StatusBadge } from '../ui/seating';
 import CaptainSailManagement from './CaptainSailManagement';
@@ -28,7 +29,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const [guestDraft, setGuestDraft] = useState<GuestDraft>({ name: '', notes: '' });
 
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music] = await Promise.all([
+    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music, faq] = await Promise.all([
       supabase.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
       supabase.from('sail_captains').select('captain_id').eq('sail_id', sailId),
       supabase.from('signups').select('*').eq('sail_id', sailId).order('position'),
@@ -39,10 +40,13 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       supabase.from('preference_options').select('id, label').order('label'),
       supabase.from('profile_preferences').select('user_id, option_id'),   // captains see all; others only their own
       supabase.from('guest_details').select('signup_id, notes'),           // captains see all; hosts their own
-      supabase.from('event_types').select('name, description'),
+      supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text'),
       supabase.rpc('sail_music', { p_sail: sailId }),                      // errors for people not on the sail
+      supabase.from('faq_questions').select('section, anchor, answer')
+        .in('section', ['dock', 'wear']).in('anchor', ['meeting-spot', 'arrival', 'shoes', 'layers', 'sun']),
     ]);
     if (sail.error) throw sail.error;
+    if (faq.error || events.error) throw faq.error ?? events.error;
     const optLabel = new Map(((opts.data ?? []) as PreferenceOption[]).map((o) => [o.id, o.label]));
     const prefsByUser = new Map<string, string[]>();
     for (const p of (prefs.data ?? []) as ProfilePreference[]) {
@@ -62,9 +66,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       prefsByUser,
       guestNotes: new Map(((notes.data ?? []) as GuestDetail[]).map((g) => [g.signup_id, g.notes])),
       music: music.error ? null : (music.data as SailMusic),
-      eventDescription: s?.event_tag
-        ? ((events.data ?? []) as { name: string; description: string | null }[]).find((e) => e.name === s.event_tag)?.description ?? null
-        : null,
+      event: ((events.data ?? []) as EventType[]).find((event) => event.name === s?.event_tag),
+      faq: (faq.data ?? []) as Pick<FaqQuestion, 'section' | 'anchor' | 'answer'>[],
     };
   }, [sailId]);
 
@@ -104,7 +107,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
     <header className="captain-sail-heading">
       <div>
         <div className="row wrap gap-s">
-          {s.event_tag && <p className="m0"><strong>{s.event_tag}</strong>{data.eventDescription && `: ${data.eventDescription}`}</p>}
+          {s.event_tag && <p className="m0"><strong>{s.event_tag}</strong>{data.event?.description && `: ${data.event?.description}`}</p>}
           <span className="captain-view-label">Captain view</span>
           {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
         </div>
@@ -134,7 +137,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </div>
         <p className="muted"><time dateTime={s.starts_at}>{fmtRange(s.starts_at, s.ends_at)}</time></p>
         {s.event_tag && <p className="sailing-event m0">
-          <strong>{s.event_tag}{data.eventDescription ? ':' : ''}</strong>{data.eventDescription && ` ${data.eventDescription}`}
+          <strong>{s.event_tag}{data.event?.description ? ':' : ''}</strong>{data.event?.description && ` ${data.event?.description}`}
         </p>}
         {s.details && <p className="pre">{s.details}</p>}
         <p className="small muted">
@@ -280,10 +283,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const weather = !cancelled && <Section title={isCaptain ? 'Weather' : 'On the water'}><WeatherPanel startsAt={s.starts_at} f={data.forecast} /></Section>;
 
   const plan = !cancelled && !past && (
-        <Section title="Plan your day">
-          <PlanYourDay sail={s} forecast={data.forecast} eventDescription={data.eventDescription} />
-        </Section>
-      );
+    <SailDaySections sail={s} forecast={data.forecast} event={data.event} faq={data.faq} />
+  );
 
   const bringList = (
       <Section title="What to bring" right={isCaptain && data.items.length > 0 && (

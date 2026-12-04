@@ -1,50 +1,96 @@
-import { EVENT_FAQ, FAQ_SECTIONS } from './lib/faq';
-import type { Forecast, Sail } from './lib/types';
+import { Section } from './components';
+import { EVENT_FAQ, faqHref, type FaqQuestion } from './lib/faq';
+import type { EventType, Forecast, Sail } from './lib/types';
+import { StoredImage } from './ui/StoredImage';
+import './styles/sail-day.css';
 
 const TZ = 'America/Chicago';
-const localHour = (iso: string) => Number(new Date(iso).toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24;
-const answer = (section: string, q: string) =>
-  FAQ_SECTIONS.find((s) => s.id === section)?.items.find((i) => i.q === q)?.a ?? '';
+const localHour = (iso: string) => Number(new Date(iso).toLocaleString('en-US', {
+  timeZone: TZ, hour: 'numeric', hour12: false,
+})) % 24;
 
-/** #19: the FAQ, boiled down to what matters for this particular sail. */
-export function PlanYourDay({ sail, forecast, eventDescription }: {
-  sail: Sail; forecast: Forecast | null; eventDescription: string | null;
+// Harbor reference point published by the Chicago Harbors. A sail's exact pin
+// takes precedence when supplied by a captain.
+const monroeHarbor = { latitude: 41.875933, longitude: -87.610233 };
+
+function MeetingMap({ place, pin }: {
+  place: string;
+  pin: { latitude: number; longitude: number } | null;
 }) {
-  const start = localHour(sail.starts_at);
-  const end = localHour(sail.ends_at) || 24;
-  const evening = end >= 19 || end < start;
-  const daytime = start < 18;
-  const cool = forecast?.temp_f != null && forecast.temp_f < 65;
-  const bumpy = forecast?.flags.includes('might be bumpy');
-  const calm = forecast?.flags.includes('likely motoring');
+  const query = pin ? `${pin.latitude},${pin.longitude}` : place;
+  const googleMaps = new URL('https://www.google.com/maps/search/');
+  googleMaps.search = new URLSearchParams({ api: '1', query }).toString();
 
-  const wear: string[] = ['Soft, light-soled shoes that grip when wet.'];
-  if (evening || cool) wear.push(evening ? 'A warm layer: it cools off fast on the water after sunset.' : 'A warm layer: it’s a cool day on the lake.');
-  else wear.push('A light layer: it’s usually cooler on the lake than on shore.');
-  if (daytime) wear.push('Sunscreen, a hat and sunglasses.');
-  if (bumpy) wear.push('It might be bumpy. If you get seasick, take something before you board.');
-  if (calm) wear.push('Light wind is forecast, so expect a calm cruise, mostly under motor.');
+  if (!pin) return <a className="sail-day-link" href={googleMaps.href} target="_blank" rel="noopener noreferrer">Open in Google Maps</a>;
 
-  const ev = sail.event_tag ? EVENT_FAQ[sail.event_tag] : undefined;
+  const { latitude, longitude } = pin;
+  const margin = .0025;
+  const bounds = [
+    Math.max(-180, longitude - margin), Math.max(-85, latitude - margin),
+    Math.min(180, longitude + margin), Math.min(85, latitude + margin),
+  ];
+  const preview = new URL('https://www.openstreetmap.org/export/embed.html');
+  preview.search = new URLSearchParams({
+    bbox: bounds.join(','), layer: 'mapnik', marker: `${latitude},${longitude}`,
+  }).toString();
 
   return (
-    <div className="stack-s plan">
-      <div>
-        <h4>Getting there</h4>
-        <p className="m0">{answer('dock', 'Where do we meet?')} {answer('dock', 'When should I arrive?')}</p>
-      </div>
-      <div>
-        <h4>What to wear and bring</h4>
-        <ul>{wear.map((w) => <li key={w}>{w}</li>)}</ul>
-      </div>
-      {sail.event_tag && (eventDescription || ev) && (
-        <div>
+    <div className="sail-map">
+      <iframe src={preview.href} loading="lazy" title={`Map preview for ${place}`} aria-hidden="true" tabIndex={-1} />
+      <a className="sail-map-open" href={googleMaps.href} target="_blank" rel="noopener noreferrer">
+        <span>Open in Google Maps</span>
+      </a>
+      <a className="sail-map-attribution sail-day-link small muted" href="https://www.openstreetmap.org/copyright"
+        target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+    </div>
+  );
+}
+
+export function SailDaySections({ sail, forecast, event, faq }: {
+  sail: Sail;
+  forecast: Forecast | null;
+  event: EventType | undefined;
+  faq: Pick<FaqQuestion, 'section' | 'anchor' | 'answer'>[];
+}) {
+  const answer = (section: string, anchor: string) => faq.find((entry) => entry.section === section && entry.anchor === anchor)?.answer;
+  const meeting = sail.location || answer('dock', 'meeting-spot');
+  const arrival = answer('dock', 'arrival');
+  const pin = sail.meeting_latitude != null && sail.meeting_longitude != null
+    ? { latitude: sail.meeting_latitude, longitude: sail.meeting_longitude }
+    : !sail.location && /^Monroe Harbor\b/i.test(meeting ?? '') ? monroeHarbor : null;
+
+  const start = localHour(sail.starts_at);
+  const end = localHour(sail.ends_at) || 24;
+  const wear = [answer('wear', 'shoes'), answer('wear', 'layers'), start < 18 ? answer('wear', 'sun') : undefined];
+  if (end >= 19 || end < start || (forecast?.temp_f != null && forecast.temp_f < 65)) {
+    wear.push('Bring a warm layer. It can cool off quickly on the water.');
+  }
+  if (forecast?.flags.includes('might be bumpy')) wear.push('It might be bumpy. Plan ahead if you get seasick.');
+  const guidance = wear.filter(Boolean);
+  const fallback = sail.event_tag ? EVENT_FAQ[sail.event_tag] : undefined;
+  const eventText = event?.details || event?.description || fallback?.summary;
+
+  return (
+    <div className="sail-day-sections stack">
+      <Section title="Getting there">
+        {meeting && <p className="pre"><strong>{meeting}</strong></p>}
+        {arrival && <p className="pre">{arrival}</p>}
+        {meeting && <MeetingMap place={meeting} pin={pin} />}
+        <a className="sail-day-link" href={faqHref('dock', 'parking')}>Parking and directions FAQ</a>
+      </Section>
+      <Section title="What to wear">
+        {guidance.length > 0 && <ul>{guidance.map((item, i) => <li key={i}>{item}</li>)}</ul>}
+        <a className="sail-day-link" href={faqHref('wear')}>What to wear FAQ</a>
+      </Section>
+      {sail.event_tag && (
+        <Section title="Event">
+          {event?.image_path && event.image_alt_text && <StoredImage path={event.image_path} alt={event.image_alt_text} />}
           <h4>{sail.event_tag}</h4>
-          <p className="m0">{eventDescription || ev?.summary}</p>
-          {ev && <ul>{ev.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
-        </div>
+          {eventText && <p className="pre">{eventText}</p>}
+          {!event?.details && fallback && <ul>{fallback.tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
+          <a className="sail-day-link" href={faqHref('events')}>Special events FAQ</a>
+        </Section>
       )}
-      <a href="#/faq" className="link small">Read the full FAQ</a>
     </div>
   );
 }

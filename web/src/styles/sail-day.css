@@ -1,0 +1,58 @@
+.sail-day-sections ul {
+  margin: .4rem 0;
+  padding-inline-start: 1.2rem;
+}
+
+.sail-day-sections h4 {
+  margin: .55rem 0 .35rem;
+  color: var(--navy);
+  font-size: 1.1rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.sail-day-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.sail-map {
+  position: relative;
+  display: grid;
+  grid-template-rows: 10rem auto;
+  margin-top: .55rem;
+}
+
+.sail-map iframe,
+.sail-map-open {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--control-radius);
+}
+
+.sail-map iframe {
+  background: var(--canvas);
+  pointer-events: none;
+}
+
+.sail-map-open {
+  display: flex;
+  align-items: flex-end;
+  padding: .55rem;
+}
+
+.sail-map-open span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .75rem;
+  border: 1px solid var(--sand);
+  border-radius: var(--control-radius);
+  background: var(--card);
+  color: var(--navy);
+}
+
+.sail-map-attribution { width: fit-content; }
