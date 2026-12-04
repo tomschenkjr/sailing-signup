@@ -296,12 +296,11 @@ export default function SailDetail({ sailId }: { sailId: string }) {
     });
   };
 
-  const bringList = (
+  const bringList = (isCaptain && !cancelled || Boolean(s.bring_note?.trim()) || data.items.length > 0) && (
       <Section title="What to bring" right={isCaptain && data.items.length > 0 && (
           <span className="small muted">{data.items.filter((item) => item.claimed_by).length} of {data.items.length} claimed</span>
         )}>
         {s.bring_note && <p className="pre note">{s.bring_note}</p>}
-        {data.items.length === 0 && !s.bring_note && <p className="muted small">Nothing listed yet.</p>}
         <div className="chips">
           {data.items.map((it) => {
             const mineItem = it.claimed_by === me;
@@ -422,7 +421,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           <div className="passenger-sail-chat">{chat}</div>
           {weather && <div className="passenger-sail-weather">{weather}</div>}
           {plan && <div className="passenger-sail-plan">{plan}</div>}
-          <div className="passenger-sail-bring">{bringList}</div>
+          {bringList && <div className="passenger-sail-bring">{bringList}</div>}
           <div className="passenger-sail-roster">
             <PassengerRoster crew={data.crew} confirmed={confirmed} waitlist={waitlist} me={me} name={name} />
           </div>
