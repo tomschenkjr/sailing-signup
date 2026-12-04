@@ -144,6 +144,42 @@ server.registerTool('get_sail', {
   inputSchema: { sail_id: sailId },
 }, wrap(async ({ sail_id }) => sailDetail(sail_id)));
 
+server.registerTool('get_sail_music', {
+  description: 'Favourite music of the people aboard a sail (members with a seat plus the captains aboard; guests have no profile). '
+    + 'Returns genre/artist/song counts (typed and imported from connected Spotify/Tidal accounts), most popular first, and each person\'s lists and streaming service. Use this to build the sail\'s playlist.',
+  inputSchema: { sail_id: sailId },
+}, wrap(async ({ sail_id }) => {
+  const summary = await rpc('sail_music', { p_sail: sail_id });
+  const [crew, seats, all] = await Promise.all([
+    admin.from('sail_captains').select('captain_id').eq('sail_id', sail_id),
+    admin.from('signups').select('user_id').eq('sail_id', sail_id).eq('status', 'confirmed').not('user_id', 'is', null),
+    people(),
+  ]);
+  const ids = [...new Set([...(crew.data ?? []).map((r) => r.captain_id as string), ...(seats.data ?? []).map((r) => r.user_id as string)])];
+  const inIds = ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
+  const [{ data: music, error }, { data: imported, error: e2 }] = await Promise.all([
+    admin.from('profile_music').select('*').in('user_id', inIds),
+    admin.from('music_imports').select('user_id, service, genres, artists, songs, synced_at').in('user_id', inIds),
+  ]);
+  if (error || e2) throw new Error((error ?? e2)!.message);
+  const name = (id: string) => all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || id;
+  const who = [...new Set([...(music ?? []).map((m) => m.user_id as string), ...(imported ?? []).map((m) => m.user_id as string)])];
+  return {
+    ...summary,
+    people: who.map((id) => {
+      const m = (music ?? []).find((x) => x.user_id === id);
+      return {
+        name: name(id),
+        typed: m ? { genres: m.genres, artists: m.artists, songs: m.songs } : null,
+        service: m?.service ?? null, service_url: m?.service_url ?? null,
+        // Imported from connected Spotify / Tidal accounts (top artists and tracks).
+        imported: (imported ?? []).filter((x) => x.user_id === id)
+          .map((x) => ({ from: x.service, genres: x.genres, artists: x.artists, songs: x.songs, synced_at: x.synced_at })),
+      };
+    }),
+  };
+}));
+
 server.registerTool('create_sail', {
   description: 'Post a new sail. By default emails every member who gets sail alerts, puts all captains aboard and holds 1 seat.',
   inputSchema: {

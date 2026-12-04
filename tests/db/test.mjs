@@ -325,4 +325,53 @@ assertEq((await q(`select description from event_types where name='Regatta Day'`
 await q(`insert into forecasts (sail_id, wave_min_ft, wave_ft, verdict) values ($1, 1, 3, 'good sailing') on conflict (sail_id) do update set wave_min_ft = 1, wave_ft = 3`, [g]);
 assertEq((await q(`select wave_min_ft::int a, wave_ft::int b from forecasts where sail_id=$1`, [g])).rows[0], { a: 1, b: 3 }, '#25 wave range stored');
 
+// #14 favourite music
+await as('s1');
+const ms = (await q(`select create_sail('Music test', now() + interval '11 days', now() + interval '11 days 3 hours', null, null, null, 1, null, false, null, 2) as id`)).rows[0].id;
+await as('p8'); await q(`select join_sail($1, $2::jsonb)`, [ms, JSON.stringify([{ name: 'Gus' }])]);
+await as('p9'); await q(`select join_sail($1, '[]'::jsonb)`, [ms]);
+await db.exec(`set role authenticated`);
+await as('p8');
+await q(`select set_my_music($1, $2, $3, 'tidal', 'https://tidal.com/browse/user/123')`,
+  [['Yacht rock', '  yacht ROCK ', '', 'City pop'], ['Steely Dan'], ['Peg — Steely Dan']]);
+assertEq((await q(`select genres, artists, service from profile_music where user_id=$1`, [ids.p8])).rows[0],
+  { genres: ['Yacht rock', 'City pop'], artists: ['Steely Dan'], service: 'tidal' }, '#14 music saved, blanks and duplicates dropped');
+await expectErr(`select set_my_music('{}', '{}', '{}', 'napster', null)`, [], '#14 unknown service rejected');
+await expectErr(`select set_my_music('{}', '{}', '{}', 'spotify', 'http://x.com')`, [], '#14 profile link must be https');
+await q(`select set_my_music($1, $2, $3, 'tidal', 'https://tidal.com/browse/user/123')`,
+  [['Yacht rock', 'City pop'], Array.from({ length: 30 }, (_, i) => 'Artist ' + i), ['Peg — Steely Dan']]);
+assertEq((await q(`select cardinality(artists) n from profile_music where user_id=$1`, [ids.p8])).rows[0].n, 25, '#14 lists are capped at 25');
+await q(`select set_my_music($1, $2, '{}', 'tidal', 'https://tidal.com/browse/user/123')`, [['Yacht rock', 'City pop'], ['Steely Dan']]);
+await as('p9'); await q(`select set_my_music($1, $2, '{}', 'spotify', null)`, [['yacht rock'], ['steely dan', 'Sade']]);
+assertEq((await q(`select count(*)::int c from profile_music`)).rows[0].c, 1, '#14 passengers only see their own music');
+await as('p10'); await q(`select set_my_music($1, '{}', '{}')`, [['Polka']]);
+await as('s1'); await q(`select set_my_music('{}', $1, '{}', 'tidal', null)`, [['Steely Dan']]);
+assertEq((await q(`select count(*)::int c from profile_music`)).rows[0].c, 4, '#14 captains see everyone’s music');
+const sm = (await q(`select sail_music($1) m`, [ms])).rows[0].m;
+assertEq({ aboard: sm.aboard, shared: sm.shared, top: sm.artists[0], genres: sm.genres.map((g) => g.name).sort(), services: Object.fromEntries(Object.entries(sm.services).sort()) },
+  { aboard: 6, shared: 3, top: { name: 'Steely Dan', count: 3 }, genres: ['City pop', 'Yacht rock'], services: { spotify: 1, tidal: 2 } },
+  '#14 sail music counts each person once and ignores people not aboard');
+await as('p9'); assertEq((await q(`select (sail_music($1)->>'aboard')::int a`, [ms])).rows[0].a, 6, '#14 people on the sail can see its music');
+await as('p10'); await expectErr(`select sail_music($1)`, [ms], '#14 people not on the sail cannot');
+await db.exec(`reset role`);
+
+// #14 connected accounts: imports count toward the sail's music; tokens stay private
+await db.exec(`set role service_role`);
+await q(`insert into music_connections (user_id, service, display_name, token_cipher) values ($1, 'spotify', 'Priya R', 'sealed')`, [ids.p9]);
+await q(`insert into music_imports (user_id, service, genres, artists, songs) values ($1, 'spotify', '{Quiet Storm}', '{Sade,Khruangbin}', '{"Peg — Steely Dan"}')`, [ids.p9]);
+await db.exec(`set role authenticated`);
+await as('p9');
+await expectErr(`select token_cipher from music_connections`, [], '#14 people cannot read stored tokens');
+assertEq((await q(`select service, display_name from my_music_connections()`)).rows, [{ service: 'spotify', display_name: 'Priya R' }], '#14 people see their own connection');
+await as('p8'); assertEq((await q(`select count(*)::int c from my_music_connections()`)).rows[0].c, 0, '#14 …and not other people’s');
+assertEq((await q(`select count(*)::int c from music_imports`)).rows[0].c, 0, '#14 imports follow the same privacy as typed music');
+await as('s1');
+const sm2 = (await q(`select sail_music($1) m`, [ms])).rows[0].m;
+assertEq({ sade: sm2.artists.find((a) => a.name.toLowerCase() === 'sade')?.count, khr: sm2.artists.find((a) => a.name === 'Khruangbin')?.count,
+  storm: sm2.genres.some((g) => g.name === 'Quiet Storm'), spotify: sm2.services.spotify, shared: sm2.shared },
+  { sade: 1, khr: 1, storm: true, spotify: 1, shared: 3 }, '#14 imported favourites count once per person alongside typed ones');
+await as('p9'); await q(`select disconnect_music('spotify')`);
+await db.exec(`reset role`);
+assertEq((await q(`select count(*)::int c from music_imports where user_id=$1`, [ids.p9])).rows[0].c, 0, '#14 disconnecting removes imported favourites');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

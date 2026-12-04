@@ -1,6 +1,6 @@
 # ⛵ Sailing Signup
 
-A small web app for friends to sign up for sails. Captains post dates and manage the roster; passengers grab a seat or join the waitlist, claim what to bring, share preferences (vegetarian, motion sensitive…), and get email updates. Sails within a day show the forecast and a simple verdict.
+A small web app for friends to sign up for sails. Captains post dates and manage the roster; passengers grab a seat or join the waitlist, claim what to bring, share preferences (vegetarian, motion sensitive…) and favourite music, and get email updates. Sails within a day show the forecast and a simple verdict.
 
 **Stack:** static React site on GitHub Pages + [Supabase](https://supabase.com) (auth, Postgres, edge functions, cron) + Resend for email. An MCP server lets Claude or another agent manage everything from chat.
 
@@ -26,6 +26,25 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 - Passengers can bring guests when they sign up, or add them later under **Your guests**. Captains set the default number per passenger (2 to start) in the Captains tab, and can change it on each sail.
 - Guests take passenger seats. If a group doesn't fit, whoever fits gets a seat and the rest go on the waitlist; they move up the same way as everyone else, and the host gets the email.
 - Leaving a sail takes your guests with you. Guest notes (e.g. dietary) are seen only by the host and captains.
+
+## Music
+
+On their Profile, people pick genres and add favourite artists and songs (up to 25 each), and can say which service they listen on (Tidal, Spotify, Apple Music) with an optional link. Each sail page shows **Music aboard**: what the members with a seat and the captains aboard like, most popular first. Guests aren't counted because they have no profile. Only captains and people on that sail see it, and people only see their own music on their profile. The playlist agent reads the same thing through the MCP tool `get_sail_music` (see #29).
+
+### Connecting Spotify or Tidal
+
+People can also **connect** Spotify or Tidal from their Profile. We import their top artists, top tracks and genres (Spotify) or the artists and tracks in their My Collection (Tidal), re-import weekly, and only ever read. Disconnecting removes what was imported.
+
+How it works: the `music-connect` edge function runs the OAuth login (authorization code + PKCE), encrypts the tokens with `MUSIC_TOKEN_KEY` before storing them (`music_connections`, readable only by the service role), and writes the favourites to `music_imports`.
+
+Setup (details in the comment on #14):
+1. Create a developer app with **Spotify** (developer.spotify.com, needs Spotify Premium on your account) and/or **Tidal** (developer.tidal.com). Register this redirect URI in each:
+   `https://<project-ref>.supabase.co/functions/v1/music-connect/callback`
+   Scopes: Spotify `user-top-read user-library-read`; Tidal `user.read collection.read`.
+2. Add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `TIDAL_CLIENT_ID` and `MUSIC_TOKEN_KEY` (a long random string; changing it later means everyone reconnects), then run **Deploy Supabase**.
+3. **Spotify allows at most 5 people** on a Development Mode app. Add each by name and Spotify email under the app's **User Management**. Anyone else gets a "not allowed" message and can keep typing their favourites.
+
+The Connect button only shows for a service whose keys are set.
 
 ## Captains tab
 
@@ -143,7 +162,7 @@ Add to Claude Desktop's `claude_desktop_config.json` (or `claude mcp add` in Cla
 }
 ```
 
-Tools: `list_sails`, `get_sail`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_hold`, `release_hold`, `fill_hold`, `move_to_boat`, `move_to_waitlist`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
+Tools: `list_sails`, `get_sail`, `get_sail_music`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_hold`, `release_hold`, `fill_hold`, `move_to_boat`, `move_to_waitlist`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by email or name ("give the held seat on Saturday's sail to Priya").
 
 ## Tests
 

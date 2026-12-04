@@ -8,6 +8,8 @@ name: Deploy Supabase
 #              (SUPABASE_DB_URL = the "Session pooler" connection string from the project's
 #               Connect button, with your database password filled in. GitHub runners have no
 #               IPv6, so the direct connection string won't work.)
+#   Optional:  SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, TIDAL_CLIENT_ID, MUSIC_TOKEN_KEY
+#              (music account connections, see the Music section of the README)
 #   Variables: SUPABASE_PROJECT_REF, EMAIL_FROM
 
 on:
@@ -31,6 +33,10 @@ jobs:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+      SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+      SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+      TIDAL_CLIENT_ID: ${{ secrets.TIDAL_CLIENT_ID }}
+      MUSIC_TOKEN_KEY: ${{ secrets.MUSIC_TOKEN_KEY }}
       APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +62,12 @@ jobs:
           args=("CRON_SECRET=$CRON_SECRET" "APP_URL=$APP_URL")
           [ -n "$RESEND_API_KEY" ] && args+=("RESEND_API_KEY=$RESEND_API_KEY")
           [ -n "$EMAIL_FROM" ] && args+=("EMAIL_FROM=$EMAIL_FROM")
+          for v in SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET TIDAL_CLIENT_ID MUSIC_TOKEN_KEY; do
+            [ -n "${!v}" ] && args+=("$v=${!v}")
+          done
+          if [ -z "$MUSIC_TOKEN_KEY" ] && { [ -n "$SPOTIFY_CLIENT_ID" ] || [ -n "$TIDAL_CLIENT_ID" ]; }; then
+            echo "::warning::MUSIC_TOKEN_KEY is not set, so Spotify/Tidal connections stay off"
+          fi
           supabase secrets set --remote="$PROJECT_REF" --yes "${args[@]}"
 
       - name: Deploy edge functions

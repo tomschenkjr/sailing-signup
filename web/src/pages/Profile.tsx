@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { PreferenceOption } from '../lib/types';
+import type { MusicService, PreferenceOption, ProfileMusic } from '../lib/types';
+import { ChipInput } from '../components';
+import { MusicConnections } from './MusicConnections';
+
+const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
+const SERVICES: [MusicService, string][] = [['tidal', 'Tidal'], ['spotify', 'Spotify'], ['apple_music', 'Apple Music'], ['other', 'Other']];
 
 export default function ProfilePage() {
   const { profile, reloadProfile } = useSession();
@@ -15,6 +20,11 @@ export default function ProfilePage() {
   });
   const [options, setOptions] = useState<PreferenceOption[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [genres, setGenres] = useState<string[]>([]);
+  const [artists, setArtists] = useState<string[]>([]);
+  const [songs, setSongs] = useState<string[]>([]);
+  const [service, setService] = useState<MusicService | ''>('');
+  const [serviceUrl, setServiceUrl] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,6 +34,13 @@ export default function ProfilePage() {
     if (profile) {
       supabase.from('profile_preferences').select('option_id').eq('user_id', profile.id)
         .then(({ data }) => setPicked(new Set((data ?? []).map((r: { option_id: string }) => r.option_id))));
+      supabase.from('profile_music').select('*').eq('user_id', profile.id).maybeSingle()
+        .then(({ data }) => {
+          const m = data as ProfileMusic | null;
+          if (!m) return;
+          setGenres(m.genres); setArtists(m.artists); setSongs(m.songs);
+          setService(m.service ?? ''); setServiceUrl(m.service_url ?? '');
+        });
     }
   }, [profile]);
 
@@ -44,6 +61,10 @@ export default function ProfilePage() {
         p_notify_chat: notify.chat, p_notify_announcements: notify.announcements,
       });
       await rpc('set_my_preferences', { p_option_ids: [...picked] });
+      await rpc('set_my_music', {
+        p_genres: genres, p_artists: artists, p_songs: songs,
+        p_service: service || null, p_service_url: serviceUrl.trim() || null,
+      });
       await reloadProfile();
       setMsg('Saved ✓');
     } catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
@@ -69,6 +90,43 @@ export default function ProfilePage() {
             ))}
           </div>
         </div>
+
+        <fieldset className="stack-s plain">
+          <legend className="label">Music for the boat</legend>
+          <p className="muted small m0">Your favourites go into the playlist for each sail you’re on. Captains and the people on your sails can see them.</p>
+          <span className="small">Genres</span>
+          <div className="chips">
+            {GENRES.map((g) => {
+              const on = genres.some((x) => x.toLowerCase() === g.toLowerCase());
+              return (
+                <button type="button" key={g} className={`chip toggle ${on ? 'on' : ''}`} aria-pressed={on}
+                  onClick={() => { setGenres(on ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...genres, g]); setMsg(null); }}>
+                  {on ? '✓ ' : ''}{g}
+                </button>
+              );
+            })}
+          </div>
+          <label>Other genres
+            <ChipInput chips={genres.filter((g) => !GENRES.some((x) => x.toLowerCase() === g.toLowerCase()))}
+              onChange={(extra) => setGenres([...genres.filter((g) => GENRES.some((x) => x.toLowerCase() === g.toLowerCase())), ...extra])}
+              placeholder="Type a genre, then Enter" />
+          </label>
+          <label>Favourite artists<ChipInput chips={artists} onChange={setArtists} placeholder="e.g. Steely Dan, then Enter" /></label>
+          <label>Songs you’d love to hear<ChipInput chips={songs} onChange={setSongs} placeholder="Song — Artist, then Enter" /></label>
+          <label>I listen on
+            <select value={service} onChange={(e) => setService(e.target.value as MusicService | '')}>
+              <option value="">Not saying</option>
+              {SERVICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          {service && (
+            <label>Link to your profile or a playlist (optional)
+              <input type="url" inputMode="url" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} placeholder="https://…" />
+            </label>
+          )}
+          <p className="muted small m0">Up to 25 of each.</p>
+          {profile && <MusicConnections userId={profile.id} />}
+        </fieldset>
 
         <fieldset className="stack-s plain">
           <legend className="label">Email me about</legend>
