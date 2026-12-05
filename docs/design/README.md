@@ -89,3 +89,31 @@ Rules:
 | mobile/05-faq | `pages/Faq.tsx` | other screens |
 | (no mock-up; follow the system) | `pages/News.tsx`, `Login.tsx`, `Pending.tsx` | other screens |
 | email/emails | `supabase/functions/send-notifications/`, Supabase auth email templates | emails |
+
+## Historical v0.5.0 branching plan
+
+The redesign used the following branching plan. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for current development.
+
+```
+main ─────────────────────────────────────────────────────────●  (v0.5.0 release)
+  └─ redesign ──●────────────●──────●──────●──────●──────────┘
+                ↑            ↑      ↑      ↑      ↑
+     redesign/foundation     │      │      │      │
+                  redesign/passenger │      │      │
+                         redesign/captain   │      │
+                                redesign/other     │
+                                       redesign/emails
+```
+
+- `redesign` is the integration branch, cut from `main`. Nothing lands on `main` until the whole
+  redesign is done, because `main` deploys.
+- One branch per sub-issue, named `redesign/<area>`, cut from the **latest** `redesign`, with PRs
+  **into `redesign`** (not `main`). Run each agent in its own git worktree.
+- **Order:** `redesign/foundation` first, alone. Merge it. Then passenger, captain, other and emails
+  can run **in parallel**, each branched from `redesign` after the foundation merge.
+- Keep branches current with `git fetch && git rebase origin/redesign` before pushing, and again
+  before the PR is merged. Resolve conflicts in favour of what's on `redesign` for shared files.
+- If `main` gets a fix or feature while the redesign is in progress, a human merges `main` into
+  `redesign` (merge commit, not rebase) and the open branches rebase onto it.
+- Merge sub-PRs with **squash**. When all sub-issues are closed, open `redesign → main` as the
+  v0.5.0 release PR and merge it with a **merge commit**.
