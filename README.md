@@ -1,4 +1,4 @@
-# ⛵ Sailing Signup
+# Sailing Signup
 
 A small web app for friends to sign up for sails. Captains post dates and manage the roster; passengers grab a seat or join the waitlist, claim what to bring, share preferences (vegetarian, motion sensitive…) and favourite music, and get email updates. Sails within a day show the forecast and a simple verdict.
 
