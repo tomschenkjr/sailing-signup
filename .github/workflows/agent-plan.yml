@@ -4,7 +4,7 @@ name: Agent - plan issues
 
 on:
   issues:
-    types: [opened, edited, reopened]
+    types: [opened, edited, reopened, labeled]
   issue_comment:
     types: [created]
   schedule:
@@ -27,12 +27,15 @@ concurrency:
 
 jobs:
   plan:
-    # Issues only (not PRs), and never in response to a bot or to the agents' own comments.
+    # Issues only (not PRs). Event-driven runs start only for an approver (repo variable
+    # AGENT_APPROVERS, default tomschenkjr): their own issues, edits and comments, or their adding
+    # `accepted` to someone else's issue. Nobody else can set the planner off.
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' && !github.event.issue.pull_request && github.event.sender.type != 'Bot') ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
-       github.event.comment.user.type != 'Bot' && !contains(github.event.comment.body, '<!-- agent:'))
+      (!github.event.issue.pull_request &&
+       contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login)) &&
+       ((github.event_name == 'issues' && (github.event.action != 'labeled' || github.event.label.name == 'accepted')) ||
+        (github.event_name == 'issue_comment' && !contains(github.event.comment.body, '<!-- agent:'))))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,7 +44,24 @@ jobs:
           fetch-depth: 0          # tags, for the released version
           persist-credentials: false
 
+      - name: Check approval
+        id: trust
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: |
+          if [ -n "$ISSUE" ]; then
+            if .github/agents/trust.sh plannable "$ISSUE"; then list="$ISSUE"; else list=""; fi
+          else
+            list=$(.github/agents/trust.sh plannable-list | tr '\n' ' ')
+          fi
+          echo "issues=$list" >> "$GITHUB_OUTPUT"
+          echo "Issues the planner may touch: ${list:-none}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Plan
+        if: steps.trust.outputs.issues != ''
         uses: anthropics/claude-code-action@v1
         env:
           # Changes made with the workflow token don't trigger other workflows, so the planner
@@ -56,6 +76,8 @@ jobs:
             Repository: ${{ github.repository }}
             Run: ${{ (github.event.issue.number || inputs.issue) && format('issue #{0}', github.event.issue.number || inputs.issue) || 'sweep' }}
             Trigger: ${{ github.event_name }}${{ github.event_name == 'issue_comment' && format(' (new comment by @{0})', github.event.comment.user.login) || '' }}
+            Approvers: ${{ vars.AGENT_APPROVERS || 'tomschenkjr' }}
+            Issues you may plan (checked by trust.sh; touch no others): ${{ steps.trust.outputs.issues }}
           claude_args: >-
             --allowedTools "Bash(gh:*),Bash(git log:*),Bash(git tag:*),Read,Glob,Grep"
             --max-turns 80

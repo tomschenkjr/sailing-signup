@@ -1,9 +1,12 @@
 # Builder agent: takes the next planned issue from the lowest open version milestone and opens a PR.
-# One issue at a time: it waits for Tom to merge the PR before starting the next one.
+# Only issues an approver has labelled `approved` (after reading the plan), one at a time; it waits
+# for Tom to merge each PR before starting the next one.
 # Instructions: .github/agents/builder.md. Picker: .github/agents/next-work.sh. Setup: docs/agents.md.
 name: Agent - build next issue
 
 on:
+  issues:
+    types: [labeled]          # an approver added `approved`: start if nothing else is running
   pull_request:
     types: [closed]           # an agent PR was merged: start the next issue right away
   schedule:
@@ -24,8 +27,11 @@ concurrency:
 jobs:
   pick:
     if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'agent'))
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged &&
+       contains(github.event.pull_request.labels.*.name, 'agent')) ||
+      (github.event_name == 'issues' && github.event.label.name == 'approved' &&
+       contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login)))
     runs-on: ubuntu-latest
     outputs:
       action: ${{ steps.next.outputs.action }}
@@ -39,6 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
         run: |
           .github/agents/next-work.sh
           grep '^reason=' "$GITHUB_OUTPUT" | cut -d= -f2- >> "$GITHUB_STEP_SUMMARY"
@@ -68,6 +75,7 @@ jobs:
             Repository: ${{ github.repository }}
             Issue: #${{ needs.pick.outputs.issue }}
             Milestone: ${{ needs.pick.outputs.milestone }}
+            Approvers: ${{ vars.AGENT_APPROVERS || 'tomschenkjr' }}
           claude_args: >-
             --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep"
             --max-turns 200
