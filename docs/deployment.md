@@ -1,0 +1,68 @@
+# Deployment and integrations
+
+GitHub Actions deploys the web app and Supabase. Hosted Auth provider settings and email templates are configured in the Supabase dashboard. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the development workflow.
+
+## 1. Supabase dashboard
+
+1. **Auth → URL Configuration**: Site URL `https://tomschenkjr.github.io/sailing-signup/`; add the same URL and `http://localhost:5173/` to Redirect URLs.
+2. **Auth → Providers → Google**. Use a Google OAuth client of type **Web application**. Set its authorized JavaScript origin to `https://tomschenkjr.github.io` and its redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. Enter the client ID and secret in the Supabase Google provider settings. [Supabase Google sign-in guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+3. **Auth → SMTP Settings**. Enable custom SMTP for sign-in and signup email. The Sailing Signup deployment uses a DreamHost mailbox. Set the host to `smtp.dreamhost.com`, port to `587` (STARTTLS), and the sender address and username to the full mailbox address. Use the mailbox password and set the sender name to `Sailing Signup`. After saving, request a sign-in code and verify the From address. The notification Edge Function uses `RESEND_API_KEY` and `EMAIL_FROM` separately. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) · [DreamHost mail settings](https://help.dreamhost.com/hc/en-us/articles/214918038-Email-client-configuration-overview)
+4. **Auth → Email Templates**: before deploying the code-first sign-in screen, open each template below, enter its subject, paste the contents of its HTML file into the body, and save. **Confirm sign up** covers new accounts and **Magic Link or OTP** covers returning users. Both templates must render the one-time code with `{{ .Token }}`. In the hosted app, request a code and enter it on the device that requested it, using a separate device to read the email. These files also load in the local Supabase stack through `supabase/config.jsonc`. Apply hosted Auth templates in the dashboard.
+
+   | Template | Subject | HTML |
+   |---|---|---|
+   | Confirm sign up | Confirm your Sailing signup account | [confirm-signup.html](../supabase/templates/confirm-signup.html) |
+   | Magic Link or OTP | Your Sailing signup sign-in code | [magic-link.html](../supabase/templates/magic-link.html) |
+
+## 2. GitHub repo settings → Secrets and variables → Actions
+
+| Name | Kind | Where to get it |
+|---|---|---|
+| `SUPABASE_PROJECT_REF` | Variable | The id in your project URL (`supabase.com/dashboard/project/<ref>`) |
+| `VITE_SUPABASE_ANON_KEY` | Variable | Project Settings → API keys → publishable/anon key (public by design) |
+| `EMAIL_FROM` | Variable | e.g. `Sailing <sail@yourdomain.com>` (a Resend-verified domain) |
+| `SUPABASE_ACCESS_TOKEN` | Secret | supabase.com → Account → Access Tokens |
+| `SUPABASE_DB_URL` | Secret | Project → **Connect** → *Session pooler* string, with your DB password filled in |
+| `CRON_SECRET` | Secret | Any long random string (password generator) |
+| `RESEND_API_KEY` | Secret | resend.com → API Keys (can be added later) |
+
+Then **Settings → Pages → Source: GitHub Actions**.
+
+## 3. Run the workflows
+
+- **Actions → Deploy Supabase → Run workflow.** Applies the database setup, stores the schedule settings in Vault, sets function secrets, deploys the weather and email jobs, schedules them (weather hourly, email every 5 minutes) and runs a weather smoke test.
+- **Actions → Test and deploy → Run workflow.** Runs the tests and publishes the site.
+
+A push to `main` triggers the web workflow. The Supabase workflow runs for changes to `supabase/` or its workflow file on `main`. Both workflows can also be run manually.
+
+## 4. Make yourself the first captain
+
+Open the site and sign in once (you'll see "Waiting for approval"). Then in Supabase **SQL Editor**:
+
+```sql
+update profiles set role = 'captain', status = 'approved' where email = 'you@example.com';
+```
+
+Approve the other captains in the app's **Captains** tab and tap **Make captain**.
+
+## Spotify and Tidal
+
+The `music-connect` edge function runs the OAuth login (authorization code + PKCE), encrypts the tokens with `MUSIC_TOKEN_KEY` before storing them (`music_connections`, readable only by the service role), and writes the favourites to `music_imports`.
+
+Provider setup ([issue #14](https://github.com/tomschenkjr/sailing-signup/issues/14)):
+1. Create a developer app with **Spotify** (developer.spotify.com, needs Spotify Premium on your account) and/or **Tidal** (developer.tidal.com). Register this redirect URI in each:
+   `https://<project-ref>.supabase.co/functions/v1/music-connect/callback`
+   Scopes: Spotify `user-top-read user-library-read`; Tidal `user.read collection.read`.
+2. Add repo secrets `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `TIDAL_CLIENT_ID` and `MUSIC_TOKEN_KEY` (a long random string; changing it later means everyone reconnects), then run **Deploy Supabase**.
+3. **Spotify allows at most 5 people** on a Development Mode app. Add each by name and Spotify email under the app's **User Management**. Anyone else gets a "not allowed" message and can keep typing their favourites.
+
+## Weather and photo maintenance
+
+Weather comes only from Tom's own MCP servers, so the app adds no new data routes:
+
+- **marine-mcp** (`get_nearshore_forecast`, `get_marine_alerts`) for zone LMZ741: wind and waves by forecast period, plus Small Craft Advisories and other alerts.
+- **weather-mcp** (`get_hourly_forecast`) for Monroe Harbor: air temperature, sky and chance of rain.
+
+Both are open `/sse` endpoints (no token needed). Override with `MARINE_MCP_URL` / `WEATHER_MCP_URL` secrets if they move.
+
+The forecast thresholds and parser are in [verdict.ts](../supabase/functions/refresh-weather/verdict.ts). Deploy Supabase creates the private photo bucket and schedules cleanup. Removing a question, photo, or event header queues its files for deletion through the Storage API.
