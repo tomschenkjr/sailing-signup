@@ -3,12 +3,16 @@ import { appUrl, googleSignInAvailable, supabase } from '../lib/supabase';
 import { Button, FormField } from '../ui/controls';
 import '../styles/other.css';
 
+const signInCodePattern = '[0-9]{6}|[0-9]{8}';
+const validSignInCode = new RegExp(`^(?:${signInCodePattern})$`);
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const codeIsValid = validSignInCode.test(code);
 
   const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,8 +27,9 @@ export default function Login() {
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!codeIsValid) return;
     setBusy(true); setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' });
     setBusy(false);
     if (error) setError(error.message);
   };
@@ -68,9 +73,9 @@ export default function Login() {
             <p role="status">We sent a sign-in code to <strong>{email}</strong>. You can read the email on another device and enter the code here.</p>
             <FormField label="Sign-in code">
               {(props) => <input {...props} inputMode="numeric" autoComplete="one-time-code" value={code}
-                onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" pattern="[0-9]{6}" maxLength={6} required />}
+                onChange={(e) => setCode(e.target.value)} pattern={signInCodePattern} maxLength={8} required />}
             </FormField>
-            <Button type="submit" busy={busy} disabled={!/^\d{6}$/.test(code)}>Sign in</Button>
+            <Button type="submit" busy={busy} disabled={!codeIsValid}>Sign in</Button>
             <Button variant="ghost" disabled={busy} onClick={() => {
               setSent(false);
               setCode('');
