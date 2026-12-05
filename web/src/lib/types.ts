@@ -11,6 +11,7 @@ export interface Profile {
   notify_my_seat: boolean;
   notify_chat: boolean;
   notify_announcements: boolean;
+  previous_emails: string[];     // #30
   created_at: string;
 }
 
@@ -37,10 +38,11 @@ export interface Sail {
 export interface Signup {
   id: string;
   sail_id: string;
-  user_id: string | null;        // null for a guest
-  host_user_id: string | null;   // the member who brought this guest
+  user_id: string | null;        // null for a guest, or for someone who has left the app (#53)
+  host_user_id: string | null;   // the member who brought this guest (null if they left the app)
   guest_name: string | null;
   confirmed_at: string | null;
+  from_hold: boolean;            // #27: a captain's guest in a held seat
   status: 'confirmed' | 'waitlist';
   position: number;
   added_by: string | null;

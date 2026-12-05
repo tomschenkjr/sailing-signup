@@ -2,8 +2,9 @@
 // MCP server for managing Sailing Signup from Claude or another agent.
 // Runs locally over stdio with the Supabase service-role key, acting as one captain.
 //
-// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CAPTAIN_EMAIL (the captain this server acts as;
-//      SAILOR_EMAIL is still accepted from older configs)
+// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and the captain this server acts as:
+//      CAPTAIN_USER_ID (their account id, which survives email changes, #30) or CAPTAIN_EMAIL
+//      (SAILOR_EMAIL is still accepted from older configs)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -11,17 +12,18 @@ import { z } from 'zod';
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const captainId = process.env.CAPTAIN_USER_ID?.trim();
 const captainEmail = process.env.CAPTAIN_EMAIL ?? process.env.SAILOR_EMAIL;
-if (!url || !key || !captainEmail) {
-  console.error('Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and CAPTAIN_EMAIL');
+if (!url || !key || !(captainId || captainEmail)) {
+  console.error('Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and CAPTAIN_USER_ID (or CAPTAIN_EMAIL)');
   process.exit(1);
 }
 
 const admin = createClient(url, key, { auth: { persistSession: false } });
-const { data: actor, error: actorErr } = await admin.from('profiles')
-  .select('id, full_name, role, status').ilike('email', captainEmail).maybeSingle();
+const actorQuery = admin.from('profiles').select('id, full_name, role, status');
+const { data: actor, error: actorErr } = await (captainId ? actorQuery.eq('id', captainId) : actorQuery.ilike('email', captainEmail!)).maybeSingle();
 if (actorErr || !actor || actor.role !== 'captain' || actor.status !== 'approved') {
-  console.error(`CAPTAIN_EMAIL ${captainEmail} must be an approved captain in the app`);
+  console.error(`${captainId ? `CAPTAIN_USER_ID ${captainId}` : `CAPTAIN_EMAIL ${captainEmail}`} must be an approved captain in the app`);
   process.exit(1);
 }
 // Every write is attributed to this captain via the x-acting-user header.
@@ -36,7 +38,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', {
 });
 
 type Profile = {
-  id: string; email: string; full_name: string; role: string; status: string; phone: string | null;
+  id: string; email: string; full_name: string; role: string; status: string; phone: string | null; previous_emails: string[];
   notify_new_sails: boolean; notify_my_seat: boolean; notify_chat: boolean; notify_announcements: boolean;
 };
 
@@ -51,7 +53,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function people(): Promise<Profile[]> {
-  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone, notify_new_sails, notify_my_seat, notify_chat, notify_announcements');
+  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone, previous_emails, notify_new_sails, notify_my_seat, notify_chat, notify_announcements');
   if (error) throw error;
   return data as Profile[];
 }
@@ -95,13 +97,14 @@ async function sailDetail(sailId: string) {
   if (!sail.data) throw new Error('Sail not found');
   const optLabel = new Map((opts.data ?? []).map((o) => [o.id, o.label]));
   const prefsOf = (id: string) => (prefs.data ?? []).filter((p) => p.user_id === id).map((p) => optLabel.get(p.option_id)).filter(Boolean);
-  const name = (id: string | null) => all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || null;
+  // People who left the app (#53) keep their past seats with no account behind them.
+  const name = (id: string | null) => (id ? all.find((p) => p.id === id)?.full_name || all.find((p) => p.id === id)?.email || null : 'Former member');
   const s = sail.data;
   const g = (signups.data ?? []) as { id: string; user_id: string | null; host_user_id: string | null; guest_name: string | null; status: string; added_by: string | null; confirmed_at: string | null }[];
   const noteOf = (id: string) => (notes.data ?? []).find((n) => n.signup_id === id)?.notes ?? undefined;
   const person = (x: (typeof g)[number]) => x.guest_name
-    ? { name: x.guest_name, guest_of: name(x.host_user_id), notes: noteOf(x.id) }
-    : { name: name(x.user_id), preferences: prefsOf(x.user_id!), invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined };
+    ? { name: x.guest_name, guest_of: x.host_user_id === actor!.id ? `${name(x.host_user_id)} (you)` : name(x.host_user_id), notes: noteOf(x.id) }
+    : { name: name(x.user_id), preferences: x.user_id ? prefsOf(x.user_id) : [], invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined };
   return {
     id: s.id, title: s.title, when: `${when(s.starts_at)} – ${when(s.ends_at)}`,
     starts_at: s.starts_at, ends_at: s.ends_at, status: s.status, event_tag: s.event_tag,
@@ -233,11 +236,24 @@ server.registerTool('cancel_sail', {
 }, wrap(async ({ sail_id }) => { await rpc('cancel_sail', { p_sail: sail_id }); return 'Cancelled.'; }));
 
 server.registerTool('set_captain_aboard', {
-  description: 'Add or remove a captain from a sail. Removing frees a seat for the waitlist.',
+  description: 'Add or remove a captain from a sail. Removing also removes their guests; held seats their guests used become holds again, other seats go to the waitlist.',
   inputSchema: { sail_id: sailId, captain: person, aboard: z.boolean() },
 }, wrap(async ({ sail_id, captain, aboard }) => {
   const p = await findPerson(captain);
   await rpc('set_captain_aboard', { p_sail: sail_id, p_captain: p.id, p_aboard: aboard });
+  return sailDetail(sail_id);
+}));
+
+server.registerTool('add_guest', {
+  description: 'Bring a guest on a sail you are captaining (#27). Takes a held seat if one is left, then an open seat, '
+    + 'otherwise the waitlist. Same per-sail guest limit as passengers. Remove one with remove_passenger and the guest’s name.',
+  inputSchema: {
+    sail_id: sailId,
+    name: z.string().min(1).describe('The guest’s name'),
+    notes: z.string().max(300).optional().describe('Notes only the host and captains see, e.g. dietary'),
+  },
+}, wrap(async ({ sail_id, name, notes }) => {
+  await rpc('add_guest', { p_sail: sail_id, p_name: name, p_notes: notes ?? null });
   return sailDetail(sail_id);
 }));
 
@@ -304,7 +320,7 @@ server.registerTool('list_accounts', {
 }, wrap(async ({ status }) => (await people())
   .filter((p) => !status || p.status === status)
   .map((p) => ({
-    name: p.full_name, email: p.email, phone: p.phone, role: p.role, status: p.status,
+    id: p.id, name: p.full_name, email: p.email, previous_emails: p.previous_emails ?? [], phone: p.phone, role: p.role, status: p.status,
     emails: { new_sails: p.notify_new_sails, my_seat: p.notify_my_seat, chat: p.notify_chat, announcements: p.notify_announcements },
   }))));
 
