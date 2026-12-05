@@ -27,7 +27,13 @@ export default function CaptainSailManagement({
   const [fillWith, setFillWith] = useState('');
   const [addCaptain, setAddCaptain] = useState('');
   const cancelled = sail.status === 'cancelled';
-  const name = (id: string | null) => displayName(id ? members.get(id) : null);
+  const name = (id: string | null) => (id ? displayName(members.get(id)) : 'Former member');
+  // #27: a captain leaving takes their guests along.
+  const guestsOf = (id: string) => [...confirmed, ...waitlist].filter((signup) => signup.host_user_id === id).length;
+  const leaveWarning = (id: string) => {
+    const n = guestsOf(id);
+    return n ? ` ${id === me ? 'Your' : 'Their'} ${n === 1 ? 'guest is' : `${n} guests are`} removed too.` : '';
+  };
   const who = (signup: Signup) => signup.guest_name ?? name(signup.user_id);
   const guestCount = confirmed.filter((signup) => signup.guest_name).length;
   const open = Math.max(0, sail.passenger_capacity - sail.confirmed_count);
@@ -81,7 +87,7 @@ export default function CaptainSailManagement({
         {rows.map((signup, index) => {
           const label = who(signup);
           const guest = Boolean(signup.guest_name);
-          const host = signup.host_user_id === me ? 'you' : name(signup.host_user_id);
+          const host = signup.host_user_id === me ? 'you' : signup.host_user_id ? name(signup.host_user_id) : 'a former member';
           const prefs = signup.user_id ? prefsByUser.get(signup.user_id) ?? [] : [];
           const note = guestNotes.get(signup.id);
           const date = waiting ? signup.created_at : signup.confirmed_at;
@@ -202,7 +208,7 @@ export default function CaptainSailManagement({
                     </div>
                     {id !== me && !cancelled && (
                       <Button variant="ghost" className="captain-remove" disabled={busy} aria-label={`Remove captain ${name(id)}`}
-                        onClick={() => confirm(`Remove ${name(id)} as a captain on this trip?`) && void changeCaptain(id, false)}>×</Button>
+                        onClick={() => confirm(`Remove ${name(id)} as a captain on this trip?${leaveWarning(id)}`) && void changeCaptain(id, false)}>×</Button>
                     )}
                   </li>
                 ))}
@@ -210,7 +216,7 @@ export default function CaptainSailManagement({
             ) : <p className="muted small">No captains aboard.</p>}
             {!cancelled && crew.includes(me) &&
               <Button variant="secondary" disabled={busy} onClick={() =>
-                confirm('Take yourself off as a captain? Your seat goes to the waitlist.') && void changeCaptain(me, false)}>
+                confirm(`Take yourself off as a captain? Your seat goes to the waitlist.${leaveWarning(me)}`) && void changeCaptain(me, false)}>
                 I can’t make it
               </Button>}
             {!cancelled && captainsNotAboard.length > 0 && (

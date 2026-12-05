@@ -70,7 +70,8 @@ export default function Captains() {
         )}
       </Section>
 
-      <Section title="Members" right={<span className="muted small">{approved.length} approved</span>}>
+      <Section title="Members" right={<a className="link small captain-all-users" href="#/captains/users">All users ({people.length}) →</a>}>
+        <p className="muted small m0">{approved.length} approved. See everyone, including people without access, and remove someone from the app under All users.</p>
         <ul className="list captain-member-list">
           {approved.map((p) => (
             <li key={p.id}>
@@ -82,6 +83,7 @@ export default function Captains() {
                     {p.role === 'captain' && <span className="captain-view-label">Captain</span>}
                   </div>
                   <p className="muted small m0">{p.email}{p.phone ? ` · ${p.phone}` : ''}</p>
+                  {(p.previous_emails ?? []).length > 0 && <p className="muted small m0">Previously {p.previous_emails.join(', ')}</p>}
                 </div>
               </div>
               {p.id !== me?.id && (

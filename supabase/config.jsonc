@@ -293,6 +293,11 @@
         "magic_link": {
           "subject": "Your Sailing signup sign-in code",
           "content_path": "./supabase/templates/magic-link.html"
+        },
+        // #30: sent to the new address (and the current one, with double_confirm_changes on).
+        "email_change": {
+          "subject": "Confirm your new Sailing signup email",
+          "content_path": "./supabase/templates/email-change.html"
         }
       },
 

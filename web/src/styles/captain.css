@@ -291,3 +291,23 @@
   .captain-roster-table td time { white-space: nowrap; }
   .captain-roster-table td time > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* #53 All users */
+.captain-all-users {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.captain-users-filters > .ui-field { flex: 1 1 12rem; }
+.captain-users-filters input { width: 100%; }
+.captain-user-list > li { overflow-wrap: anywhere; }
+.captain-user-list .captain-person { align-items: flex-start; }
+.captain-user-id { font-size: 12px; word-break: break-all; }
+@media (min-width: 720px) {
+  .captain-user-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .captain-user-list > li > p { grid-column: 1 / -1; }
+  .captain-user-list .captain-actions { justify-content: end; }
+}

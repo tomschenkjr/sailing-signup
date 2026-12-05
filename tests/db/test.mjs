@@ -497,4 +497,116 @@ assertEq((await q("select path from faq_image_cleanup where path like 'events/%'
   [eventObjectPath(firstPhoto), eventObjectPath(secondPhoto)].sort(), 'replacing a photo or deleting its event queues the old object');
 await db.exec('reset role');
 
+// ---------------- v0.6.0 ----------------
+const seatsOf = async (id) => (await q(`select captain_count, held_seats, confirmed_count, waitlist_count from sail_summary where id=$1`, [id])).rows[0];
+const guestRow = async (sailId, name) => (await q(`select status, host_user_id, from_hold from signups where sail_id=$1 and guest_name=$2`, [sailId, name])).rows[0];
+const signAs = async (who, sailId, guests = []) => { await as(who); return (await q(`select join_sail($1, $2::jsonb) as r`, [sailId, JSON.stringify(guests)])).rows[0].r; };
+
+// #27 captains bring guests: a held seat first, then an open seat, then the waitlist.
+await as('s1');
+const cg = (await q(`select create_sail('Captain guests', now() + interval '9 days', now() + interval '9 days 3 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1, ids.s2]])).rows[0].id;
+assertEq(await seatsOf(cg), { captain_count: 2, held_seats: 1, confirmed_count: 0, waitlist_count: 0 }, '#27 sail: 2 captains, 1 hold, 9 seats');
+await q(`select add_guest($1, 'Gus', 'No shellfish')`, [cg]);
+assertEq(await guestRow(cg, 'Gus'), { status: 'confirmed', host_user_id: ids.s1, from_hold: true }, '#27 captain guest takes the held seat first');
+assertEq((await seatsOf(cg)).held_seats, 0, '#27 the hold is used up');
+await q(`select add_guest($1, 'Hal')`, [cg]);
+assertEq(await guestRow(cg, 'Hal'), { status: 'confirmed', host_user_id: ids.s1, from_hold: false }, '#27 with no hold left, an open seat');
+await expectErr(`select add_guest($1, 'Ivy')`, [cg], '#27 captains use the same guest limit');
+await as('s3');
+await expectErr(`select add_guest($1, 'Zed')`, [cg], '#27 a captain who is not aboard cannot add guests');
+await as('s2'); await q(`select add_guest($1, 'Jo')`, [cg]);
+for (const p of ['p1', 'p2', 'p3', 'p6', 'p7', 'p9']) await signAs(p, cg);
+await signAs('p10', cg); await signAs('p11', cg);
+assertEq(await seatsOf(cg), { captain_count: 2, held_seats: 0, confirmed_count: 10, waitlist_count: 1 }, '#27 guests count toward the 12 aboard');
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1`, [cg])).rows[0].c, 11, '#27 captain guests are on the roster');
+
+// Removing a guest from a held seat gives the hold back (nobody moves up); an open seat goes to the waitlist.
+await as('s1');
+await q(`select remove_guest(id) from signups where sail_id=$1 and guest_name='Gus'`, [cg]);
+assertEq(await seatsOf(cg), { captain_count: 2, held_seats: 1, confirmed_count: 9, waitlist_count: 1 }, '#27 removing a held-seat guest restores the hold');
+await q(`select add_guest($1, 'Kit')`, [cg]);
+assertEq((await guestRow(cg, 'Kit')).from_hold, true, '#27 the restored hold goes to the next captain guest');
+
+// Another captain takes s1 off the sail: s1's guests go, Kit's hold comes back, the waitlist moves up.
+await as('s2');
+await q(`select set_captain_aboard($1, $2, false)`, [cg, ids.s1]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and host_user_id=$2`, [cg, ids.s1])).rows[0].c, 0, '#27 removing a captain removes their guests');
+assertEq(await seatsOf(cg), { captain_count: 1, held_seats: 1, confirmed_count: 9, waitlist_count: 0 }, '#27 held seats return as holds, open seats go to the waitlist');
+
+// The host captain is emailed when their waitlisted guest gets a seat.
+await signAs('p8', cg);   // 10 of 10
+await as('s2'); await q(`select add_guest($1, 'Lu')`, [cg]);
+assertEq((await guestRow(cg, 'Lu')).status, 'confirmed', '#27 last hold goes to the captain guest');
+await q(`select remove_guest(id) from signups where sail_id=$1 and guest_name='Jo'`, [cg]);
+await signAs('p5', cg);
+await as('s2'); await q(`select add_guest($1, 'Mo')`, [cg]);
+assertEq((await guestRow(cg, 'Mo')).status, 'waitlist', '#27 no hold and no seat: the waitlist');
+await as('s3');
+await q(`select remove_signup(id) from signups where sail_id=$1 and user_id=$2`, [cg, ids.p1]);
+assertEq((await guestRow(cg, 'Mo')).status, 'confirmed', '#27 waitlisted captain guest moves up');
+assertEq((await q(`select count(*)::int c from notifications where user_id=$1 and subject like 'Your guest Mo is on the boat%'`, [ids.s2])).rows[0].c, 1,
+  '#27 the host captain gets the seat email');
+await as('s2');
+await expectErr(`select join_sail($1)`, [cg], '#27 a captain aboard still cannot take a passenger seat');
+
+// A passenger who comes aboard as a captain keeps their guests.
+await as('s1');
+const cp = (await q(`select create_sail('Promotion', now() + interval '10 days', now() + interval '10 days 2 hours',
+  null, null, null, 0, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+await signAs('s3', cp, [{ name: 'Ned' }]);
+await as('s1'); await q(`select set_captain_aboard($1, $2, true)`, [cp, ids.s3]);
+assertEq(await guestRow(cp, 'Ned'), { status: 'confirmed', host_user_id: ids.s3, from_hold: false }, '#27 coming aboard as a captain keeps your guests');
+assertEq(await seatsOf(cp), { captain_count: 2, held_seats: 0, confirmed_count: 1, waitlist_count: 0 }, '#27 the passenger seat became a captain seat');
+
+// #30 email changes: Supabase updates auth.users after confirmation; the profile follows.
+const p2Seats = (await q(`select count(*)::int c from signups where user_id=$1`, [ids.p2])).rows[0].c;
+await q(`update auth.users set email='p2.new@x.com' where id=$1`, [ids.p2]);
+assertEq((await q(`select email, previous_emails from profiles where id=$1`, [ids.p2])).rows[0],
+  { email: 'p2.new@x.com', previous_emails: ['p2@x.com'] }, '#30 profile email follows the confirmed change');
+await q(`update auth.users set email='P2.NEW@x.com' where id=$1`, [ids.p2]);
+await q(`update auth.users set email='p2.later@x.com' where id=$1`, [ids.p2]);
+assertEq((await q(`select email, previous_emails from profiles where id=$1`, [ids.p2])).rows[0],
+  { email: 'p2.later@x.com', previous_emails: ['p2@x.com', 'P2.NEW@x.com'] }, '#30 earlier addresses kept once, case-only changes not listed');
+await q(`update auth.users set raw_user_meta_data='{"full_name":"p2"}' where id=$1`, [ids.p2]);
+assertEq((await q(`select email from profiles where id=$1`, [ids.p2])).rows[0].email, 'p2.later@x.com', '#30 other account updates leave the email alone');
+assertEq((await q(`select count(*)::int c from signups where user_id=$1`, [ids.p2])).rows[0].c, p2Seats, '#30 seats stay with the account');
+assertEq((await q(`select role, status from profiles where id=$1`, [ids.p2])).rows[0], { role: 'passenger', status: 'approved' }, '#30 role and approval stay');
+await as('p3');
+assertEq((await q(`select count(*)::int c from member_directory where email is not null`)).rows[0].c, 0, '#30 passengers still cannot see emails');
+
+// #53 Remove from App
+await as('p3'); await expectErr(`select remove_from_app($1)`, [ids.p4], '#53 passengers cannot remove people');
+await as('s1');
+await expectErr(`select remove_from_app($1)`, [ids.s1], '#53 a captain cannot remove themselves');
+await expectErr(`select remove_from_app($1)`, [ids.s2], '#53 captains are made passengers first');
+// p4 sailed in the past (with a guest, and wrote in the chat) and is booked on a future sail with a guest.
+const past = (await q(`select create_sail('Last month', now() - interval '30 days', now() - interval '30 days' + interval '3 hours',
+  null, null, null, 0, $1::uuid[], false) as id`, [[ids.s1]])).rows[0].id;
+await q(`insert into signups (sail_id, user_id, status, position) values ($1, $2, 'confirmed', 1)`, [past, ids.p4]);
+await q(`insert into signups (sail_id, host_user_id, guest_name, status, position) values ($1, $2, 'Pat', 'confirmed', 2)`, [past, ids.p4]);
+await q(`insert into announcements (sail_id, author_id, body) values ($1, $2, 'Great sail!')`, [past, ids.p4]);
+const soon = (await q(`select create_sail('Small boat', now() + interval '11 days', now() + interval '11 days 2 hours',
+  null, null, null, 9, $1::uuid[], false, null, 1) as id`, [[ids.s1]])).rows[0].id;
+await signAs('p4', soon, [{ name: 'Quin' }]);
+await signAs('p5', soon);
+assertEq(await seatsOf(soon), { captain_count: 1, held_seats: 9, confirmed_count: 2, waitlist_count: 1 }, '#53 setup: p4 and guest aboard, p5 waiting');
+await as('s1'); await q(`select remove_from_app($1)`, [ids.p4]);
+assertEq((await q(`select (select count(*)::int from auth.users where id=$1) a, (select count(*)::int from profiles where id=$1) p`, [ids.p4])).rows[0],
+  { a: 0, p: 0 }, '#53 the account and profile are deleted');
+assertEq((await q(`select status, user_id from signups where sail_id=$1`, [soon])).rows, [{ status: 'confirmed', user_id: ids.p5 }],
+  '#53 future seats and guests are freed and the waitlist moves up');
+assertEq((await q(`select user_id, host_user_id, guest_name from signups where sail_id=$1 order by position`, [past])).rows,
+  [{ user_id: null, host_user_id: null, guest_name: null }, { user_id: null, host_user_id: null, guest_name: 'Pat' }],
+  '#53 past sails keep a former-member row and their guest');
+assertEq((await q(`select author_id, body from announcements where sail_id=$1`, [past])).rows, [{ author_id: null, body: 'Great sail!' }],
+  '#53 past chat messages stay');
+await q(`select remove_from_app($1)`, [ids.p12]);
+assertEq((await q(`select count(*)::int c from profiles where id=$1`, [ids.p12])).rows[0].c, 0, '#53 an account never approved can be removed');
+await expectErr(`select remove_from_app($1)`, [ids.p12], '#53 removing twice says not found');
+// Deleting someone in the Supabase dashboard frees their seats the same way.
+await signAs('p6', soon);
+await q(`delete from auth.users where id=$1`, [ids.p5]);
+assertEq((await q(`select user_id from signups where sail_id=$1`, [soon])).rows, [{ user_id: ids.p6 }], '#53 dashboard deletes free seats too');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

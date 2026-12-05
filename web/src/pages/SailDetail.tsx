@@ -77,7 +77,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   if (!data.sail) return <div className="card">This sail doesn’t exist anymore. <a href="#/">Back to sails</a></div>;
 
   const s = data.sail;
-  const name = (id: string | null) => displayName(id ? data.members.get(id) : null);
+  const name = (id: string | null) => (id ? displayName(data.members.get(id)) : 'Former member');
   const who = (g: Signup) => g.guest_name ?? name(g.user_id);
   const confirmed = data.signups.filter((g) => g.status === 'confirmed');
   const waitlist = data.signups.filter((g) => g.status === 'waitlist');
@@ -241,8 +241,16 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         </section>
       );
 
-  const guests = mine && !cancelled && !past && (myGuests.length > 0 || s.guest_limit > 0) && (
+  // #27: captains aboard bring guests too.
+  const guests = (mine || captaining) && !cancelled && !past && (myGuests.length > 0 || s.guest_limit > 0) && (
         <Section title="Your guests" right={<span className="small muted">{myGuests.length} of {s.guest_limit}</span>}>
+          {captaining && myGuests.length < s.guest_limit && (
+            <p className="muted small m0">
+              {s.held_seats > 0
+                ? `Your guests take a held seat first (${s.held_seats} left), then an open seat.`
+                : 'No held seats left, so your guests take an open seat or join the waitlist.'}
+            </p>
+          )}
           <ul className="list">
             {myGuests.map((g) => (
               <li key={g.id}>
@@ -487,7 +495,7 @@ function PassengerOnRoster({ signup, me, name, position }: {
       <Avatar name={display} size="small" variant={signup.user_id === me ? 'you' : signup.guest_name ? 'guest' : 'passenger'} />
       <span className="passenger-roster-name">
         <span>{display}{signup.user_id === me && ' (you)'}</span>
-        {signup.guest_name && <span className="small muted">Guest of {signup.host_user_id === me ? 'you' : name(signup.host_user_id)}</span>}
+        {signup.guest_name && <span className="small muted">Guest of {signup.host_user_id === me ? 'you' : signup.host_user_id ? name(signup.host_user_id) : 'a former member'}</span>}
         {!signup.guest_name && signup.added_by && signup.added_by !== signup.user_id && <span className="small muted">Invited</span>}
       </span>
     </li>
