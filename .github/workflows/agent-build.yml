@@ -1,0 +1,81 @@
+# Builder agent: takes the next planned issue from the lowest open version milestone and opens a PR.
+# One issue at a time: it waits for Tom to merge the PR before starting the next one.
+# Instructions: .github/agents/builder.md. Picker: .github/agents/next-work.sh. Setup: docs/agents.md.
+name: Agent - build next issue
+
+on:
+  pull_request:
+    types: [closed]           # an agent PR was merged: start the next issue right away
+  schedule:
+    - cron: "41 */3 * * *"    # and check every 3 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: agent-builder
+  cancel-in-progress: false
+
+jobs:
+  pick:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'agent'))
+    runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.next.outputs.action }}
+      issue: ${{ steps.next.outputs.issue }}
+      milestone: ${{ steps.next.outputs.milestone }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/agents
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          .github/agents/next-work.sh
+          grep '^reason=' "$GITHUB_OUTPUT" | cut -d= -f2- >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: pick
+    if: needs.pick.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false   # pushes and the PR use the Claude GitHub App, so CI runs on them
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build issue #${{ needs.pick.outputs.issue }}
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Follow .github/agents/builder.md exactly.
+            Repository: ${{ github.repository }}
+            Issue: #${{ needs.pick.outputs.issue }}
+            Milestone: ${{ needs.pick.outputs.milestone }}
+          claude_args: >-
+            --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep"
+            --max-turns 200
+
+      - name: Report a failed run on the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment ${{ needs.pick.outputs.issue }} --repo ${{ github.repository }} --body \
+            "<!-- agent:builder --> The builder run failed before opening a PR: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The issue keeps \`in progress\`, so nothing else starts until someone checks it. Remove the label to retry."
