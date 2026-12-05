@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile setup · 5 · Music</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.wrap{font-family:'Newsreader', Georgia, serif;color:#15324A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px}
+.h1{margin:0;font:600 30px/1.15 'Newsreader', Georgia, serif;letter-spacing:-.3px}
+.lead{margin:0;font-size:17px;line-height:1.5;color:#3E4C56}
+.hint{margin:0;font-size:14px;line-height:1.45;color:#5E6B73}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600;color:#3E4C56}
+.inp{font:17px 'Newsreader', Georgia, serif;color:#15324A;border:1px solid #DED5C0;border-radius:12px;padding:12px 14px;background:#fff}
+.inp.ro{background:#F6F1E6;color:#5E6B73}
+.opt{display:flex;align-items:flex-start;gap:12px;border:1.5px solid #DED5C0;border-radius:14px;padding:14px;background:#fff;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer}
+.opt.on{border-color:#15324A;box-shadow:inset 0 0 0 1px #15324A}
+.radio{width:22px;height:22px;border-radius:11px;flex-shrink:0;margin-top:1px;box-shadow:inset 0 0 0 2px #DED5C0}
+.opt.on .radio{box-shadow:inset 0 0 0 7px #15324A}
+.ot{font-weight:600;font-size:17px}.os{font-size:14px;color:#5E6B73;margin-top:2px}
+.chip{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 16px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
+.chip.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.btn{border:0;border-radius:12px;background:#E9A71A;color:#15324A;font:700 17px 'Newsreader', Georgia, serif;min-height:52px;padding:0 18px;cursor:pointer}
+.ghost{border:1.5px solid #15324A;border-radius:12px;background:transparent;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;min-height:52px;padding:0 16px}
+.link{border:0;background:none;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;text-decoration:underline;min-height:44px;padding:0 8px}
+.sw{width:48px;height:28px;border-radius:14px;position:relative;flex-shrink:0}
+.sw::after{content:'';position:absolute;top:3px;width:22px;height:22px;border-radius:11px;background:#fff}
+.sw.on{background:#E9A71A}.sw.on::after{left:23px}.sw.off{background:#CFC4AE}.sw.off::after{left:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ECE5D6}
+.calm{background:#FBF3DE;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.5;color:#6B4700}
+</style>
+</helmet>
+<div class="wrap" style="width:390px;min-height:1000px;box-sizing:border-box;background:#F6F1E6;display:flex;flex-direction:column">
+    <header style="display:flex;align-items:center;justify-content:space-between;padding:12px 12px 0">
+      <button class="link" style="text-decoration:none" >‹ Back</button>
+      <span style="font:600 16px 'Newsreader', Georgia, serif">Set up your profile</span>
+      <button class="link" style="text-decoration:none;color:#5E6B73">Skip</button>
+    </header>
+    <main style="padding:14px 20px 0;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:#5E6B73"><span>Step 5 of 6 · <strong style="color:#15324A">Music</strong></span><span>About 2 minutes</span></div>
+      <div style="display:flex;gap:4px" role="progressbar" aria-valuemin="1" aria-valuemax="6" aria-valuenow="5" aria-label="Profile setup progress"><span style="flex:1;height:6px;border-radius:3px;background:#15324A"></span><span style="flex:1;height:6px;border-radius:3px;background:#15324A"></span><span style="flex:1;height:6px;border-radius:3px;background:#15324A"></span><span style="flex:1;height:6px;border-radius:3px;background:#15324A"></span><span style="flex:1;height:6px;border-radius:3px;background:#E9A71A"></span><span style="flex:1;height:6px;border-radius:3px;background:#DED5C0"></span></div>
+    </div>
+    <h1 class="h1">What should we play?</h1>
+    
+    <p class="lead">Every sail gets a playlist made from the favourites of the people aboard.</p>
+    <section class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="width:44px;height:44px;border-radius:12px;background:#15324A;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px 'Newsreader', Georgia, serif">T</span>
+        <div style="flex:1"><div style="font-weight:600;font-size:17px">Connect Tidal</div><div class="hint">We read your favourite artists and tracks. We never post anything.</div></div>
+      </div>
+      <button class="ghost" style="width:100%">Connect Tidal</button>
+      <p class="hint" style="text-align:center">Spotify too, for a few people: ask Tom first.</p>
+    </section>
+    <div style="display:flex;align-items:center;gap:10px;color:#5E6B73;font-size:14px"><span style="flex:1;height:1px;background:#DED5C0"></span>or pick a few<span style="flex:1;height:1px;background:#DED5C0"></span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip on" role="checkbox" aria-checked="true">✓ Yacht rock</span><span class="chip on" role="checkbox" aria-checked="true">✓ Soul</span><span class="chip" role="checkbox" aria-checked="false">Jazz</span><span class="chip" role="checkbox" aria-checked="false">Disco</span><span class="chip" role="checkbox" aria-checked="false">House</span><span class="chip" role="checkbox" aria-checked="false">Indie</span><span class="chip" role="checkbox" aria-checked="false">Hip-hop</span><span class="chip" role="checkbox" aria-checked="false">Country</span><span class="chip" role="checkbox" aria-checked="false">Reggae</span><span class="chip on" role="checkbox" aria-checked="true">✓ City pop</span></div>
+    <label class="lbl">A few favourite artists <span style="font-weight:400;color:#5E6B73;font-size:13px">Optional</span><input class="inp" value="Sade, Khruangbin" ></label>
+    </main>
+    <footer style="margin-top:auto;padding:14px 20px 22px;background:linear-gradient(rgba(246,241,230,0),#F6F1E6 30%);display:flex;flex-direction:column;gap:6px">
+      <button class="btn" style="width:100%">Continue</button>
+      <p class="hint" style="text-align:center">You can change all of this later on your Profile.</p>
+    </footer>
+  </div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1150}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
