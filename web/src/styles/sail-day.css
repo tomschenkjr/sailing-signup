@@ -39,6 +39,8 @@
 }
 
 .sail-map-open {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: flex-end;
   padding: .55rem;
@@ -56,3 +58,33 @@
 }
 
 .sail-map-attribution { width: fit-content; }
+
+.sail-map-local {
+  width: min(100%, 26rem);
+  grid-template-rows: auto auto;
+}
+
+.sail-map-preview {
+  position: relative;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  border: 1px solid var(--sand);
+  border-radius: var(--control-radius);
+}
+
+.sail-map-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sail-map-pin {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--warn);
+  outline: 1px solid var(--navy);
+}

@@ -21,6 +21,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const { profile, isCaptain } = useSession();
   const me = profile!.id;
   const [newItems, setNewItems] = useState<string[]>([]);
+  const [bringDraft, setBringDraft] = useState('');
+  const [bringError, setBringError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [joining, setJoining] = useState(false);
   const [drafts, setDrafts] = useState<GuestDraft[]>([]);
@@ -286,28 +288,36 @@ export default function SailDetail({ sailId }: { sailId: string }) {
     <SailDaySections sail={s} forecast={data.forecast} event={data.event} faq={data.faq} />
   );
 
-  const bringList = (
+  const changeBringList = (action: () => Promise<unknown>) => {
+    setBringError(null);
+    return act(async () => {
+      try { await action(); }
+      catch (error) { setBringError((error as Error).message); }
+    });
+  };
+
+  const bringList = (isCaptain && !cancelled || Boolean(s.bring_note?.trim()) || data.items.length > 0) && (
       <Section title="What to bring" right={isCaptain && data.items.length > 0 && (
           <span className="small muted">{data.items.filter((item) => item.claimed_by).length} of {data.items.length} claimed</span>
         )}>
         {s.bring_note && <p className="pre note">{s.bring_note}</p>}
-        {data.items.length === 0 && !s.bring_note && <p className="muted small">Nothing listed yet.</p>}
         <div className="chips">
           {data.items.map((it) => {
             const mineItem = it.claimed_by === me;
             const canToggle = !cancelled && (mineItem || (!it.claimed_by && onRoster) || (isCaptain && Boolean(it.claimed_by)));
             const canRemove = !cancelled && (isCaptain || it.created_by === me);
             return (
-              <span key={it.id} className={`chip ${mineItem ? 'mine' : it.claimed_by ? 'claimed' : ''}`}>
-                <button type="button" className="chip-label" disabled={busy || !canToggle}
-                  title={it.claimed_by ? (mineItem ? 'Tap to unclaim' : `${name(it.claimed_by)} is bringing this`) : 'Tap to say you’ll bring it'}
-                  onClick={() => act(() => rpc('claim_bring_item', { p_item: it.id, p_claim: !it.claimed_by }))}>
+              <span key={it.id} className="row gap-s">
+                <button type="button" className={`chip bring-choice ${mineItem ? 'mine' : it.claimed_by ? 'claimed' : ''}`}
+                  disabled={busy || !canToggle} aria-pressed={Boolean(it.claimed_by)}
+                  aria-label={it.claimed_by ? `Unclaim ${it.label}` : `Claim ${it.label}`}
+                  onClick={() => changeBringList(() => rpc('claim_bring_item', { p_item: it.id, p_claim: !it.claimed_by }))}>
                   {it.claimed_by ? '✓ ' : '+ '}{it.label}
                   {it.claimed_by && <span className="who"> · {mineItem ? 'you' : name(it.claimed_by)}</span>}
                 </button>
                 {canRemove && <button type="button" aria-label={`Remove ${it.label}`} disabled={busy}
                   onClick={() => (!it.claimed_by || confirm(`${name(it.claimed_by)} said they’d bring this. Remove it?`)) &&
-                    act(() => rpc('delete_bring_item', { p_item: it.id }))}>×</button>}
+                    changeBringList(() => rpc('delete_bring_item', { p_item: it.id }))}>×</button>}
               </span>
             );
           })}
@@ -315,14 +325,33 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         {onRoster && !cancelled && data.items.some((i) => !i.claimed_by) && (
           <p className="muted small">Tap an item to say you’ll bring it.</p>
         )}
-        {(onRoster || isCaptain) && !cancelled && (
+        {!onRoster && !isCaptain && !cancelled && data.items.some((item) => !item.claimed_by) && (
+          <p className="muted small">Join this sail to offer to bring an item.</p>
+        )}
+        <ErrorNote error={bringError} onClose={() => setBringError(null)} />
+        {onRoster && !isCaptain && !cancelled && (
+          <form className="stack-s passenger-bring-input" onSubmit={(event) => {
+            event.preventDefault();
+            const label = bringDraft.trim();
+            if (label) void changeBringList(async () => {
+              await rpc('add_bring_item', { p_sail: s.id, p_label: label, p_claim: true });
+              setBringDraft('');
+            });
+          }}>
+            <FormField label="Something else you’ll bring">
+              {(field) => <input {...field} value={bringDraft} maxLength={200}
+                onChange={(event) => setBringDraft(event.target.value)} />}
+            </FormField>
+            <Button type="submit" variant="secondary" busy={busy} disabled={!bringDraft.trim()}>Add item</Button>
+          </form>
+        )}
+        {isCaptain && !cancelled && (
           <div className="stack-s passenger-bring-input">
             <ChipInput chips={newItems} onChange={setNewItems}
-              placeholder={isCaptain ? 'Add to the list, e.g. Ice' : 'Add something you’ll bring…'} />
+              placeholder="Add to the list, e.g. Ice" />
             {newItems.length > 0 && (
-              <button className="secondary" disabled={busy} onClick={() => act(async () => {
-                // Passengers add things they're bringing; captains add things that are needed.
-                for (const label of newItems) await rpc('add_bring_item', { p_sail: s.id, p_label: label, p_claim: !isCaptain });
+              <button className="secondary" disabled={busy} onClick={() => changeBringList(async () => {
+                for (const label of newItems) await rpc('add_bring_item', { p_sail: s.id, p_label: label, p_claim: false });
                 setNewItems([]);
               })}>Add {newItems.length === 1 ? 'item' : `${newItems.length} items`}</button>
             )}
@@ -392,7 +421,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           <div className="passenger-sail-chat">{chat}</div>
           {weather && <div className="passenger-sail-weather">{weather}</div>}
           {plan && <div className="passenger-sail-plan">{plan}</div>}
-          <div className="passenger-sail-bring">{bringList}</div>
+          {bringList && <div className="passenger-sail-bring">{bringList}</div>}
           <div className="passenger-sail-roster">
             <PassengerRoster crew={data.crew} confirmed={confirmed} waitlist={waitlist} me={me} name={name} />
           </div>

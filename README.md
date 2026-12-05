@@ -60,7 +60,7 @@ The Connect button only shows for a service whose keys are set.
 
 - Members choose which emails they get on their Profile: new sails, their seat (waitlist, invites, cancellations, time changes), boat chat, and announcements.
 - Captains can select **Edit FAQ** to replace the seeded placeholders, add questions, and attach photos. Approved members can read the answers and photos. The site resizes JPG, PNG, and WebP files before uploading them. Describe each photo in its alt text.
-- On a sail’s **Getting there** card, the meeting spot comes from the sail form or the FAQ. Enter the optional coordinates to show the exact pin in an OpenStreetMap preview. The preview opens Google Maps. Sails using the default Monroe Harbor directions show a harbor reference pin. [Chicago Harbors’ coordinates](https://www.chicagoharbors.info/harbors/monroe/)
+- On a sail’s **Getting there** card, the meeting spot comes from the sail form or the FAQ. Enter the optional coordinates to show the exact pin in a map preview. Burnham Harbor uses a local map styled in the app’s canvas, sand, and harbor colors. Other pinned locations use the OpenStreetMap preview. The preview opens Google Maps. Sails using the default Burnham Harbor directions show a harbor reference pin. [Chicago Harbors’ coordinates](https://www.chicagoharbors.info/harbors/burnham/)
 - **What to wear** pulls its guidance from the FAQ. Captains can set a longer description and a header photo for each special event in the **Captains** menu.
 - **Deploy Supabase** creates the private photo bucket and schedules file cleanup. Removing a question, a photo, or an event header queues the corresponding files for deletion through the Storage API.
 
@@ -94,13 +94,13 @@ GitHub Actions does the deploying, so no CLI is needed.
 
 1. **Auth → URL Configuration**: Site URL `https://tomschenkjr.github.io/sailing-signup/`; add the same URL and `http://localhost:5173/` to Redirect URLs.
 2. **Auth → Providers → Google**: enable it with a Google OAuth client ([guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
-3. **Auth → SMTP Settings**: Resend’s SMTP is recommended for sign-in emails. New Free projects need a custom SMTP provider to edit templates. [Supabase template requirements](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier)
-4. **Auth → Email Templates**: open each template below, enter its subject, paste the contents of its HTML file into the body, and save. Keep both the one-time code (`{{ .Token }}`) and the backup link (`{{ .ConfirmationURL }}`). These two Auth templates also load in the local Supabase stack through `supabase/config.jsonc`. The Deploy Supabase workflow deploys the notification Edge Function.
+3. **Auth → SMTP Settings**: Enable custom SMTP to send sign-in and signup emails from the app’s domain. Use a sender address on a domain verified in Resend, with **Sailing Signup** as the sender name. For Resend SMTP, enter host `smtp.resend.com`, port `465`, username `resend`, and a Resend API key as the password. Set this in the Supabase dashboard. The notification Edge Function reads the GitHub `EMAIL_FROM` variable separately. After saving, request a sign-in code and verify the From address in the received email. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) · [Resend SMTP setup](https://resend.com/docs/send-with-smtp)
+4. **Auth → Email Templates**: before deploying the code-first sign-in screen, open each template below, enter its subject, paste the contents of its HTML file into the body, and save. **Confirm sign up** covers new accounts and **Magic Link or OTP** covers returning users. Both templates must render the six-digit code with `{{ .Token }}`. In the hosted app, request a code and enter it on the device that requested it, using a separate device to read the email. These files also load in the local Supabase stack through `supabase/config.jsonc`. Apply hosted Auth templates in the dashboard.
 
    | Template | Subject | HTML |
    |---|---|---|
    | Confirm sign up | Confirm your Sailing signup account | [confirm-signup.html](supabase/templates/confirm-signup.html) |
-   | Magic Link | Your Sailing signup sign-in code | [magic-link.html](supabase/templates/magic-link.html) |
+   | Magic Link or OTP | Your Sailing signup sign-in code | [magic-link.html](supabase/templates/magic-link.html) |
 
 ### 2. GitHub repo settings → Secrets and variables → Actions
 

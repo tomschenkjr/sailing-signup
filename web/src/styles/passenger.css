@@ -130,3 +130,13 @@
 .sailing-key-you { background: var(--mustard); color: var(--navy); }
 .sailing-key-vacant { border: 1px solid var(--seat-open); }
 .passenger-sail-music a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.sailing-profile button.sailing-profile-saved:disabled {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+button.bring-choice:disabled:is(.claimed, .mine) {
+  background: var(--good-bg);
+  color: var(--good);
+}

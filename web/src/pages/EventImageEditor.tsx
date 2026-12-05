@@ -29,7 +29,8 @@ export function EventImageEditor({ event, busy, act }: {
   return (
     <div className="stack-s">
       {event.image_path && event.image_alt_text && <StoredImage path={event.image_path} alt={event.image_alt_text} />}
-      {uploading ? <ImageUpload busy={busy} onSave={save} onCancel={() => setUploading(false)} /> : (
+      {uploading ? <ImageUpload busy={busy} onSave={save} onCancel={() => setUploading(false)}
+        photoHint="For event headers, use 1600 × 900 px (16:9). JPG, PNG, or WebP. Photos keep their original shape and are resized before upload." /> : (
         <div className="row wrap gap-s">
           <Button variant="secondary" disabled={busy} onClick={() => setUploading(true)}>
             {event.image_path ? 'Replace header photo' : 'Add header photo'}

@@ -8,11 +8,12 @@ export interface ImageSelection {
   caption: string;
 }
 
-export function ImageUpload({ onSave, onCancel, busy, includeCaption = false }: {
+export function ImageUpload({ onSave, onCancel, busy, includeCaption = false, photoHint = 'JPG, PNG, or WebP. Photos are resized before upload.' }: {
   onSave: (image: ImageSelection) => void;
   onCancel: () => void;
   busy: boolean;
   includeCaption?: boolean;
+  photoHint?: string;
 }) {
   const [file, setFile] = useState<File>();
   const [alt, setAlt] = useState('');
@@ -23,7 +24,7 @@ export function ImageUpload({ onSave, onCancel, busy, includeCaption = false }: 
       event.preventDefault();
       if (file && alt.trim()) onSave({ file, alt: alt.trim(), caption: caption.trim() });
     }}>
-      <FormField label="Photo" hint="JPG, PNG, or WebP. Photos are resized before upload.">
+      <FormField label="Photo" hint={photoHint}>
         {(field) => <input {...field} type="file" accept={imageTypes} required
           onChange={(event) => setFile(event.target.files?.[0])} />}
       </FormField>
