@@ -13,6 +13,7 @@ import SailForm from './pages/SailForm';
 import News from './pages/News';
 import ProfilePage from './pages/Profile';
 import Captains from './pages/Captains';
+import UserManagement from './pages/UserManagement';
 import Faq from './pages/Faq';
 
 export default function App() {
@@ -40,6 +41,7 @@ export default function App() {
   else if (a === 'news') page = <News />;
   else if (a === 'profile') page = <ProfilePage />;
   else if (a === 'faq') page = <Faq topic={b} anchor={c} />;
+  else if (a === 'captains' && b === 'users' && isCaptain) page = <UserManagement />;
   else if ((a === 'captains' || a === 'admin') && isCaptain) page = <Captains />;
   else page = <SailList />;
 

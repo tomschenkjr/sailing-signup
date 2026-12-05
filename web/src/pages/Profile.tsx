@@ -7,6 +7,7 @@ import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
 import { Avatar } from '../ui/seating';
 import '../styles/passenger.css';
 import { MusicConnections } from './MusicConnections';
+import { ChangeEmail } from './ChangeEmail';
 
 const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
 const SERVICES: [MusicService, string][] = [['tidal', 'Tidal'], ['spotify', 'Spotify'], ['apple_music', 'Apple Music'], ['other', 'Other']];
@@ -126,6 +127,7 @@ export default function ProfilePage() {
           <p className="muted small m0">{profile?.email} · {profile?.role === 'captain' ? 'Captain' : 'Passenger'}</p>
         </div>
       </header>
+      <ChangeEmail />
       <form className="stack" onSubmit={save}>
         <section className="card stack-s">
           <h2>Contact</h2>
