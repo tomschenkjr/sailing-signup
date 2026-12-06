@@ -63,3 +63,17 @@ test('a missing Resend key returns a clear 500 and mentions secrets', async () =
     console.error = log;
   }
 });
+
+test('links a sail email straight to the sail, keeping the base path', () => {
+  const id = '11111111-2222-3333-4444-555555555555';
+  const { text, html } = renderNotificationEmail({ kind: 'my_seat', subject, body, sail_id: id }, 'https://example.test/sailing-signup/');
+  assert.ok(text.includes(`Open the sail: https://example.test/sailing-signup/#/sail/${id}\n`));
+  assert.match(html, new RegExp(`href="https://example\\.test/sailing-signup/#/sail/${id}"[^>]*>Open the sail</a>`));
+  assert.match(html, /sailing-signup\/#\/profile"[^>]*>Change alerts on your Profile</);
+  assert.ok(html.includes('bgcolor="#15324A"'), 'uses the shared branded template');
+});
+
+test('sail emails without a usable APP_URL have no link', () => {
+  const { html } = renderNotificationEmail({ kind: 'my_seat', subject, body, sail_id: 'x' }, '');
+  assert.doesNotMatch(html, /href=/);
+});

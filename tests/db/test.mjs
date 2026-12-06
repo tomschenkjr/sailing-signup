@@ -638,4 +638,28 @@ assertEq((await q(`select count(*)::int c from member_tiers where user_id = any(
 await expectErr(`insert into member_tiers (user_id, tier) values ($1, 1)`, [ids.p3], '#64 tiers change only through the RPCs');
 await db.exec(`reset role`);
 
+// #16 reminders: confirmed passengers and captains get one, 24 hours before; waitlist gets none.
+await as('s1');
+const rem = (await q(`select create_sail('Reminder sail', now() + interval '20 hours', now() + interval '22 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1, ids.s2]])).rows[0].id;
+const far = (await q(`select create_sail('Far sail', now() + interval '3 days', now() + interval '3 days 2 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+await signAs('p1', rem); await signAs('p2', rem); await signAs('p1', far);
+await q(`insert into signups (sail_id, user_id, status, position) values ($1, $2, 'waitlist', 999999)`, [rem, ids.p3]);
+await q(`delete from notifications`);
+await as('p1');
+await db.exec(`set role authenticated`);
+await expectErr(`select queue_sail_reminders()`, [], '#16 members cannot queue reminders');
+await db.exec(`reset role`);
+await db.exec(`set role service_role`);
+assertEq((await q(`select queue_sail_reminders() n`)).rows[0].n >= 4, true, '#16 service role queues reminders');
+await db.exec(`reset role`);
+const remRows = (await q(`select u.email, n.reply_to from notifications n join profiles u on u.id = n.user_id where n.sail_id = $1 order by 1`, [rem])).rows;
+assertEq(remRows.map((x) => x.email), ['p1@x.com', 'p2.later@x.com', 's1@x.com', 's2@x.com'], '#16 passengers and captains on the boat, not the waitlist');
+assertEq(remRows[0].reply_to, ['s1@x.com', 's2@x.com'], '#16 replies go to that sail\'s captains');
+assertEq((await q(`select count(*)::int c from notifications where sail_id = $1`, [far])).rows[0].c, 0, '#16 sails more than 24 hours away wait');
+await q(`select queue_sail_reminders()`);
+assertEq((await q(`select count(*)::int c from notifications where sail_id = $1`, [rem])).rows[0].c, 4, '#16 a second run sends nothing more');
+assertEq((await seatsOf(rem)).confirmed_count, 2, '#16 reminders leave the roster alone');
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');
