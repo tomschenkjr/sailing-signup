@@ -117,3 +117,11 @@ main ─────────────────────────
   `redesign` (merge commit, not rebase) and the open branches rebase onto it.
 - Merge sub-PRs with **squash**. When all sub-issues are closed, open `redesign → main` as the
   v0.5.0 release PR and merge it with a **merge commit**.
+
+## Favicon
+
+The live favicon scheme is **navy-on-mustard**. The icon files for all three schemes
+(`navy-on-mustard`, `mustard-on-navy`, `cream-on-navy`) are in `web/public/icons/`, named
+`<scheme>-<file>`. `favicon-options.png` in this folder compares them.
+
+To switch, change the `<scheme>-` prefix in the four icon `<link>` tags in `web/index.html`.
