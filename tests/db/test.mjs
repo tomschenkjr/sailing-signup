@@ -696,4 +696,42 @@ await q(`select queue_sail_reminders()`);
 assertEq((await q(`select count(*)::int c from notifications where sail_id = $1`, [rem])).rows[0].c, 4, '#16 a second run sends nothing more');
 assertEq((await seatsOf(rem)).confirmed_count, 2, '#16 reminders leave the roster alone');
 
+// #60 locking sign-ups: closed 3 hours before the start by default; drops and captains still work.
+await as('s1');
+const lk = (await q(`select create_sail('Lock sail', now() + interval '2 hours', now() + interval '4 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+const lkEarly = (await q(`select create_sail('Early sail', now() + interval '5 hours', now() + interval '7 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+assertEq((await q(`select lock_hours_before, locks_at < now() as locked from sail_summary where id=$1`, [lk])).rows[0], { lock_hours_before: null, locked: true }, '#60 default lock is 3 hours before');
+await as('p1'); await expectErr(`select join_sail($1)`, [lk], '#60 passengers cannot join after the lock');
+await as('p1'); await signAs('p1', lkEarly);
+await as('p1'); await expectErr(`select set_sail_lock_hours($1, 1)`, [lk], '#60 passengers cannot set a sail lock');
+await expectErr(`select set_default_lock_hours(1)`, [], '#60 passengers cannot set the default lock');
+// A host who signed up before the lock cannot add a guest once it passes; they can still drop a guest and leave.
+await as('s1'); await q(`select set_sail_lock_hours($1, 1)`, [lkEarly]);
+await signAs('p2', lkEarly);
+await as('p2'); await q(`select add_guest($1, 'Early guest')`, [lkEarly]);
+await as('s1'); await q(`select set_sail_lock_hours($1, 6)`, [lkEarly]);
+await as('p2'); await expectErr(`select add_guest($1, 'Late guest')`, [lkEarly], '#60 guests follow the host after the lock');
+await q(`select remove_guest((select id from signups where sail_id=$1 and guest_name='Early guest'))`, [lkEarly]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and host_user_id=$2`, [lkEarly, ids.p2])).rows[0].c, 0, '#60 a guest can be dropped after the lock');
+await q(`select leave_sail($1)`, [lkEarly]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [lkEarly, ids.p2])).rows[0].c, 0, '#60 members can leave after the lock');
+await as('p3'); await expectErr(`select join_sail($1)`, [lkEarly], '#60 a per-sail window of 6 hours closes a sail 5 hours out');
+// A per-sail window can reopen a locked sail; null returns it to the default.
+await as('s1'); await q(`select set_sail_lock_hours($1, 1)`, [lk]);
+await signAs('p3', lk);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [lk, ids.p3])).rows[0].c, 1, '#60 a per-sail window can reopen sign-ups');
+await as('s1');
+await expectErr(`select set_sail_lock_hours($1, 200)`, [lk], '#60 lock window is capped');
+await q(`select set_sail_lock_hours($1, null)`, [lk]);
+assertEq((await q(`select lock_hours_before from sail_summary where id=$1`, [lk])).rows[0].lock_hours_before, null, '#60 a sail can go back to the default');
+// Captains bypass the lock, and can change the default.
+await q(`select add_guest($1, 'Captain guest')`, [lk]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and guest_name='Captain guest'`, [lk])).rows[0].c, 1, '#60 captains still add people after the lock');
+await q(`select set_default_lock_hours(1)`);
+await signAs('p1', lk);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [lk, ids.p1])).rows[0].c, 1, '#60 captains can change the default lock');
+await as('s1'); await q(`select set_default_lock_hours(3)`);
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

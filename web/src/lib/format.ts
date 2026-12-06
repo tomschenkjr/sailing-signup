@@ -20,3 +20,8 @@ export function toLocalInput(iso: string) {
 
 export const displayName = (m?: { full_name?: string | null; email?: string | null } | null) =>
   (m?.full_name && m.full_name.trim()) || m?.email || 'Someone';
+
+// #60: sign-ups close at the lock time; only captains add people after that.
+export const signupsClosed = (locksAt: string, now: Date = new Date()) => new Date(locksAt).getTime() <= now.getTime();
+
+export const LOCK_CHOICES = [0, 1, 2, 3, 6, 12, 24, 48];

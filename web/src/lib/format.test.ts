@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayName, fmtDay, fmtRange, fmtTime } from './format';
+import { displayName, fmtDay, fmtRange, fmtTime, signupsClosed } from './format';
 
 // Sails are shown in Chicago time whatever the browser's zone.
 describe('format (Chicago time)', () => {
@@ -25,5 +25,14 @@ describe('displayName', () => {
     expect(displayName({ full_name: '  Priya ', email: 'p@example.com' })).toBe('Priya');
     expect(displayName({ full_name: '   ', email: 'p@example.com' })).toBe('p@example.com');
     expect(displayName(null)).toBe('Someone');
+  });
+});
+
+describe('signupsClosed (#60)', () => {
+  const locksAt = '2026-12-10T15:00:00Z';
+  it('is open before the lock time', () => expect(signupsClosed(locksAt, new Date('2026-12-10T14:59:59Z'))).toBe(false));
+  it('is closed at and after the lock time', () => {
+    expect(signupsClosed(locksAt, new Date('2026-12-10T15:00:00Z'))).toBe(true);
+    expect(signupsClosed(locksAt, new Date('2026-12-11T00:00:00Z'))).toBe(true);
   });
 });

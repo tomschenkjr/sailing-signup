@@ -33,6 +33,8 @@ export interface Sail {
   location: string | null;
   meeting_latitude: number | null;
   meeting_longitude: number | null;
+  lock_hours_before: number | null;   // #60: null means the captains' default
+  locks_at: string;
 }
 
 export interface Signup {
