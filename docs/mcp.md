@@ -26,4 +26,65 @@ Add to Claude Desktop's `claude_desktop_config.json` (or `claude mcp add` in Cla
 }
 ```
 
-Tools: `list_sails`, `get_sail`, `get_sail_music`, `create_sail`, `update_sail`, `cancel_sail`, `set_captain_aboard`, `add_guest`, `add_hold`, `release_hold`, `fill_hold`, `move_to_boat`, `move_to_waitlist`, `remove_passenger`, `post_announcement`, `list_announcements`, `edit_announcement`, `delete_announcement`, `add_bring_item`, `list_accounts`, `set_account_status`, `set_role`. People can be named by their current email or name ("give the held seat on Saturday's sail to Priya"). `add_guest` brings a guest as the acting captain, and `remove_passenger` with the guest's name removes one.
+## Tools
+
+Every tool acts as the captain set in `CAPTAIN_EMAIL` (or `CAPTAIN_USER_ID`). You can name people by their current email or their name, e.g. "give the held seat on Saturday's sail to Priya".
+
+### Looking things up
+
+| Tool | What it does |
+|---|---|
+| `list_sails` | Upcoming sails (by default) with seat counts and the weather label. |
+| `get_sail` | Everything about one sail: captains, passengers with their preferences, guests, held seats, waitlist, bring list, messages and weather. |
+| `get_sail_music` | Favourite music of everyone aboard a sail (members with a seat and the captains aboard; guests have no profile), for building its playlist. |
+| `list_accounts` | Member accounts, or only those waiting for approval. |
+| `list_announcements` | Recent announcements to all members, newest first, with ids for editing or deleting. |
+
+### Managing sails
+
+| Tool | What it does |
+|---|---|
+| `create_sail` | Posts a new sail. By default it emails members who get sail alerts, puts all captains aboard and holds one seat. You can set the sail's guest limit. |
+| `update_sail` | Changes a sail's title, time, special event, details or guest limit. Only the fields given change. |
+| `cancel_sail` | Cancels a sail and emails everyone on it. |
+| `add_bring_item` | Adds an item to a sail's bring list (e.g. "Rosé", "Ice"). |
+
+### Seats and guests
+
+| Tool | What it does |
+|---|---|
+| `set_captain_aboard` | Adds or removes a captain. Removing one frees a seat for the waitlist. |
+| `add_guest` | Brings a guest on a sail you're captaining: a held seat if one is left, then an open seat, otherwise the waitlist. Same per-sail guest limit as passengers. |
+| `add_hold` | Holds one more seat for a captain's guest (needs an open seat). |
+| `release_hold` | Releases a held seat; it goes to the next person on the waitlist. |
+| `fill_hold` | Gives a held seat to a specific approved member, who gets an email. |
+| `move_to_boat` | Moves someone from the waitlist onto the boat (needs an open seat). |
+| `move_to_waitlist` | Moves a passenger to the front of the waitlist; their seat becomes a held seat. |
+| `remove_passenger` | Takes a passenger or guest off a sail (boat or waitlist). Removing a member also removes their guests; to remove one guest, give the guest's name. Freed seats go to the waitlist. |
+
+### Messages
+
+| Tool | What it does |
+|---|---|
+| `post_announcement` | Emails a message to everyone on one sail (give `sail_id`) or to all members (omit it). |
+| `edit_announcement` | Changes the text of an announcement or sail message this captain wrote. No new email is sent. |
+| `delete_announcement` | Deletes an announcement or sail message (captains can delete any). |
+
+### Accounts
+
+| Tool | What it does |
+|---|---|
+| `set_account_status` | Approves, declines or resets an account. |
+| `set_role` | Makes someone a captain or a passenger. |
+
+### Not available through the MCP server yet
+
+Use the app for these:
+- adding guests on someone else's behalf;
+- editing the FAQ and its photos;
+- special event types and their header images;
+- preference options;
+- the default guest limit for new sails;
+- each sail's meeting spot.
+
+When you add or change a tool in `mcp/src/index.ts`, update this table in the same PR.
