@@ -5,6 +5,7 @@ import { rpc } from '../lib/supabase';
 import type { Member, Sail, Signup } from '../lib/types';
 import { Button, FormField } from '../ui/controls';
 import { Avatar, SeatStrip } from '../ui/seating';
+import { TierBadge } from './Tiers';
 
 interface CaptainSailManagementProps {
   sail: Sail;
@@ -15,6 +16,7 @@ interface CaptainSailManagementProps {
   allMembers: Member[];
   prefsByUser: Map<string, string[]>;
   guestNotes: Map<string, string | null>;
+  tiers: Map<string, number>;   // #64
   me: string;
   busy: boolean;
   act: (run: () => Promise<unknown>) => Promise<void>;
@@ -22,7 +24,7 @@ interface CaptainSailManagementProps {
 }
 
 export default function CaptainSailManagement({
-  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, guestNotes, me, busy, act, children,
+  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, guestNotes, tiers, me, busy, act, children,
 }: CaptainSailManagementProps) {
   const [fillWith, setFillWith] = useState('');
   const [addCaptain, setAddCaptain] = useState('');
@@ -99,6 +101,7 @@ export default function CaptainSailManagement({
                   {waiting && <span className="captain-waitlist-position">{index + 1}<span className="sr-only"> on waitlist</span></span>}
                   <Avatar name={label} variant={signup.user_id === me ? 'you' : guest ? 'guest' : 'passenger'} />
                   <strong>{label}{signup.user_id === me && ' (you)'}</strong>
+                  {signup.user_id && <TierBadge tier={tiers.get(signup.user_id)} />}
                 </div>
               </td>
               <td role="cell" className="captain-roster-with muted small">

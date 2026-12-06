@@ -156,3 +156,9 @@ export interface MusicImport {
   songs: string[];
   synced_at: string;
 }
+
+/** #64: a passenger's tier. Readable by captains only. */
+export interface MemberTier {
+  user_id: string;
+  tier: number;
+}

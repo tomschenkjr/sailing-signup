@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sails · List view with the switch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.wrap{font-family:'Newsreader', Georgia, serif;color:#15324A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px}
+.hint{margin:0;font-size:14px;line-height:1.45;color:#5E6B73}
+.chip{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 16px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
+.chip.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.seg{display:inline-flex;background:#EFE8D8;border-radius:12px;padding:3px;gap:2px}
+.seg button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#3E4C56;font:600 15px 'Newsreader', Georgia, serif;min-height:40px;padding:0 12px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:#15324A;box-shadow:0 1px 2px rgba(21,50,74,.15)}
+.badge{font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.good{background:#E3EEDB;color:#2F5A22}.calm{background:#FBF3DE;color:#6B4700}
+.seat{display:block;flex:1;height:10px;border-radius:3px}
+.s-c{background:#15324A}.s-p{background:#2C5A7E}.s-g{background:#9FBBD2}.s-y{background:#E9A71A}.s-o{box-shadow:inset 0 0 0 1.5px #CFC4AE}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;font-size:13px;color:#5E6B73;text-decoration:none}
+.dot{width:7px;height:7px;border-radius:4px;display:inline-block}
+.d-you{background:#E9A71A}.d-open{background:#15324A}.d-full{box-shadow:inset 0 0 0 1.5px #15324A}
+</style>
+</helmet>
+<div class="wrap" style="width:390px;min-height:1000px;box-sizing:border-box;background:#F6F1E6;display:flex;flex-direction:column"><main style="padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h1 style="margin:0;font:600 30px 'Newsreader', Georgia, serif">Sails</h1><div class="seg" role="group" aria-label="View sails as">
+      <button aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>List</button><button aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button></div></div><div style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Filter sails"><span class="chip on">All</span><span class="chip">Special events</span><span class="chip">My sails</span></div>
+  <a href="#" style="display:flex;flex-direction:column;gap:6px;background:#15324A;color:#F6F1E6;border-radius:20px;padding:16px;text-decoration:none">
+    <span style="font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#C9D6E0">Your next sail</span>
+    <span style="font:600 24px 'Newsreader', Georgia, serif">Sat, Jun 12 · 5:30 PM</span>
+    <span style="font-size:15px;color:#C9D6E0"><strong style="color:#F6F1E6">Boatmakase:</strong> Fresh sushi.</span>
+  </a><a href="#" class="card" style="display:flex;gap:12px;padding:12px 14px;text-decoration:none;color:inherit">
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font:600 19px 'Newsreader', Georgia, serif">Evening sail</span></div>
+          <span class="hint">Fri, Jun 18 · 6:00–9:00 PM</span>
+          
+          <div style="display:flex;gap:3px" aria-hidden="true"><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-p"></span><span class="seat s-p"></span><span class="seat s-g"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span></div>
+          <span style="font-size:14px;color:#2F5A22">4 of 7 seats open · up to 2 guests</span>
+        </div>
+        <span style="align-self:center;color:#5E6B73;font-size:22px" aria-hidden="true">›</span>
+      </a><a href="#" class="card" style="display:flex;gap:12px;padding:12px 14px;text-decoration:none;color:inherit">
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font:600 19px 'Newsreader', Georgia, serif">Morning sail</span></div>
+          <span class="hint">Sat, Jun 19 · 9:00 AM–12:00 PM</span>
+          
+          <div style="display:flex;gap:3px" aria-hidden="true"><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-p"></span><span class="seat s-p"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span><span class="seat s-o"></span></div>
+          <span style="font-size:14px;color:#2F5A22">6 of 8 seats open</span>
+        </div>
+        <span style="align-self:center;color:#5E6B73;font-size:22px" aria-hidden="true">›</span>
+      </a><a href="#" class="card" style="display:flex;gap:12px;padding:12px 14px;text-decoration:none;color:inherit">
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font:600 19px 'Newsreader', Georgia, serif">Sunset sail</span></div>
+          <span class="hint">Sat, Jun 19 · 7:00–9:30 PM</span>
+          
+          <div style="display:flex;gap:3px" aria-hidden="true"><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-c"></span><span class="seat s-p"></span><span class="seat s-p"></span><span class="seat s-p"></span><span class="seat s-p"></span><span class="seat s-g"></span><span class="seat s-g"></span><span class="seat s-g"></span><span class="seat s-o" style=box-shadow:inset_0_0_0_2px_#E9A71A></span></div>
+          <span style="font-size:14px;color:#5E6B73">Full · 3 waiting</span>
+        </div>
+        <span style="align-self:center;color:#5E6B73;font-size:22px" aria-hidden="true">›</span>
+      </a><p class="hint" style="text-align:center">The List / Calendar switch remembers your choice.</p></main><nav aria-label="Main" style="background:#fff;border-top:1px solid #DED5C0;display:flex;padding:6px 8px 12px;margin-top:auto">
+    <a class="tab" aria-current="page" style="color:#15324A;font-weight:700"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14"/><path d="M12 4l7 11h-7"/><path d="M11 6l-5 9h5"/><path d="M3 19c3 2 15 2 18 0"/></svg>Sails</a>
+    <a class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4l11 5V5L4 10z"/><path d="M15 9a3 3 0 0 1 0 6"/></svg>News</a>
+    <a class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17h.01"/></svg>FAQ</a>
+    <a class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profile</a>
+  </nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { displayName, fmtStamp } from '../lib/format';
-import type { Profile } from '../lib/types';
+import type { MemberTier, Profile } from '../lib/types';
 import { ErrorNote, Section, useLoader } from '../components';
 import { Button, FormField } from '../ui/controls';
 import { Avatar, StatusBadge } from '../ui/seating';
+import { TierBadge, TierSelect, type Tier } from './Tiers';
 import '../styles/captain.css';
 
 type Filter = 'all' | 'approved' | 'pending' | 'rejected';
@@ -19,13 +20,21 @@ export default function UserManagement() {
   const { profile: me } = useSession();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [approveTier, setApproveTier] = useState<Record<string, Tier>>({});
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const { data: rows, error: err } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-    if (err) throw err;
-    return (rows ?? []) as Profile[];
+    const [rows, tierRows] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('member_tiers').select('user_id, tier'),   // #64: captains only
+    ]);
+    if (rows.error) throw rows.error;
+    return {
+      people: (rows.data ?? []) as Profile[],
+      tiers: new Map(((tierRows.data ?? []) as MemberTier[]).map((t) => [t.user_id, t.tier])),
+    };
   }, []);
 
-  const people = data ?? [];
+  const people = data?.people ?? [];
+  const tierOf = (id: string) => data?.tiers.get(id) ?? null;
   const q = query.trim().toLowerCase();
   const shown = people.filter((p) => (filter === 'all' || p.status === filter) && (!q
     || p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)
@@ -85,6 +94,7 @@ export default function UserManagement() {
                       <strong>{who}{self && ' (you)'}</strong>
                       {p.role === 'captain' && <span className="captain-view-label">Captain</span>}
                       <StatusBadge tone={tone}>{label}</StatusBadge>
+                      {p.role === 'passenger' && <TierBadge tier={tierOf(p.id)} />}
                     </div>
                     <p className="muted small m0">{p.email}{p.phone ? ` · ${p.phone}` : ''}</p>
                     {(p.previous_emails ?? []).length > 0 && (
@@ -98,9 +108,18 @@ export default function UserManagement() {
                 </div>
                 {!self && (
                   <div className="captain-actions">
+                    {p.role === 'passenger' && (p.status === 'approved' ? (
+                      <TierSelect who={who} value={tierOf(p.id)} disabled={busy}
+                        onChange={(tier) => act(() => rpc('set_tier', { p_user: p.id, p_tier: tier }))} />
+                    ) : (
+                      <TierSelect who={who} value={approveTier[p.id] ?? tierOf(p.id) ?? 3} disabled={busy}
+                        onChange={(tier) => setApproveTier({ ...approveTier, [p.id]: tier })} />
+                    ))}
                     {p.status !== 'approved' && (
                       <Button disabled={busy} aria-label={`Approve access for ${who}`}
-                        onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}>
+                        onClick={() => act(() => p.role === 'passenger'
+                          ? rpc('approve_member', { p_user: p.id, p_tier: approveTier[p.id] ?? tierOf(p.id) ?? 3 })
+                          : rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}>
                         Approve access
                       </Button>
                     )}

@@ -609,4 +609,33 @@ await signAs('p6', soon);
 await q(`delete from auth.users where id=$1`, [ids.p5]);
 assertEq((await q(`select user_id from signups where sail_id=$1`, [soon])).rows, [{ user_id: ids.p6 }], '#53 dashboard deletes free seats too');
 
+// ---------------- v0.7.0 ----------------
+// #64 tiers: picked on approval, captains only.
+const tierOf = async (name) => (await q(`select tier from member_tiers where user_id=$1`, [ids[name]])).rows[0]?.tier ?? null;
+for (const n of ['t1', 't2', 't3']) await mk(n);
+await as('s1');
+await q(`select approve_member($1, 1)`, [ids.t1]);
+assertEq([(await q(`select status from profiles where id=$1`, [ids.t1])).rows[0].status, await tierOf('t1')], ['approved', 1], '#64 approving sets the tier');
+await expectErr(`select approve_member($1, 4)`, [ids.t2], '#64 only tiers 1 to 3');
+assertEq((await q(`select status from profiles where id=$1`, [ids.t2])).rows[0].status, 'pending', '#64 a bad tier approves nobody');
+await q(`select set_account_status($1, 'approved')`, [ids.t2]);
+assertEq(await tierOf('t2'), 3, '#64 approving without a tier (older screens, MCP) gives tier 3');
+await q(`select set_tier($1, 2)`, [ids.t2]);
+assertEq(await tierOf('t2'), 2, '#64 captains change a tier');
+await q(`select set_role($1, 'captain')`, [ids.t3]);
+await q(`select set_account_status($1, 'approved')`, [ids.t3]);
+assertEq(await tierOf('t3'), null, '#64 captains are not given a tier');
+await q(`select set_role($1, 'passenger')`, [ids.t3]);
+assertEq(await tierOf('t3'), 3, '#64 a captain made a passenger gets tier 3');
+await as('t1');
+await expectErr(`select set_tier($1, 1)`, [ids.t2], '#64 passengers cannot set tiers');
+await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from member_tiers`)).rows[0].c, 0, '#64 passengers cannot see any tier, even their own');
+await db.exec(`reset role`);
+await as('s1');
+await db.exec(`set role authenticated`);
+assertEq((await q(`select count(*)::int c from member_tiers where user_id = any($1)`, [[ids.t1, ids.t2, ids.t3]])).rows[0].c, 3, '#64 captains see tiers');
+await expectErr(`insert into member_tiers (user_id, tier) values ($1, 1)`, [ids.p3], '#64 tiers change only through the RPCs');
+await db.exec(`reset role`);
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');
