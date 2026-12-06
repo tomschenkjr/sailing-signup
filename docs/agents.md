@@ -53,7 +53,7 @@ added by anyone else.
 
    QA is advice for you, not a gate: you still decide and merge.
 
-6. **You review and merge.** Merging starts the next issue. Until you merge or close the PR, the builder waits.
+6. **You review and merge.** Merging starts a fresh `workflow_dispatch` run (no PR context, so commands aren't blocked) that picks the next issue. Until you merge or close the PR, the builder waits.
 
 The choice of what to build next is a plain script (`next-work.sh`), not the model, so it's predictable.
 Each run's job summary says why it waited or what it picked.
@@ -72,6 +72,7 @@ Each run's job summary says why it waited or what it picked.
 | `qa:passed` / `qa:changes-requested` / `qa:needs-tom` | QA agent | Latest QA verdict on a PR |
 | `testing` | test agent | Work that only adds or changes tests |
 | `no-agent` | you | Agents leave this issue alone |
+| `builder-stuck` | builder picker | The builder retried this issue and still produced no PR. The picker skips it until you remove the label |
 | `planning` | planner | The "Planning log" issue where sweeps summarise changes in order |
 | `area:*` | planner | What part of the app it touches |
 
@@ -98,6 +99,12 @@ When the numbers settle, we can turn patch coverage into a required check.
   - comment "move this to v0.7.0" and the planner will re-plan.
 - **Keep the agents off an issue:** add `no-agent`.
 - **Retry a failed build:** remove `in progress` from the issue (and close any draft PR).
+- **Stale `in progress`:** builder runs are serialised, so an `in progress` issue with no open `agent` PR means the last run ended without one. The picker then retries on its own:
+  - **First time:** it comments `<!-- agent:builder retry=1 -->` and builds that issue again.
+  - **Still no PR:** it removes `in progress`, adds `builder-stuck`, comments with an @-mention and the run link, and carries on with the next eligible issue.
+  - **Your turn:** fix the cause, then remove `builder-stuck`. The next pick starts a fresh attempt.
+  - A build that produces no PR and no builder comment now fails its run and comments on the issue (with permission denials or a turn-limit hit when the run reports them).
+  - **Dry run:** `DRY_RUN=1 REPO=owner/name .github/agents/next-work.sh` prints the decision and writes no labels or comments.
 - **Ask QA to review any PR:** run *Agent - QA review* with the PR number.
 - **Send a PR back to the builder yourself:** run *Agent - build next issue* with mode `fix` and the PR number.
 - **Point the test agent at something:** run *Agent - add tests* with a focus, e.g. `update_guest` or `web/src/pages/SailCalendar.tsx`.
