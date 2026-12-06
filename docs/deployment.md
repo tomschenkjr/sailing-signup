@@ -25,7 +25,7 @@ GitHub Actions deploys the web app and Supabase. Hosted Auth provider settings a
 | `SUPABASE_ACCESS_TOKEN` | Secret | supabase.com → Account → Access Tokens |
 | `SUPABASE_DB_URL` | Secret | Project → **Connect** → *Session pooler* string, with your DB password filled in |
 | `CRON_SECRET` | Secret | Any long random string (password generator) |
-| `RESEND_API_KEY` | Secret | resend.com → API Keys (can be added later) |
+| `RESEND_API_KEY` | Secret | resend.com → API Keys (can be added later). Must be a Secret: a Variable with this name is not passed to the function, so emails queue but never send |
 
 Then **Settings → Pages → Source: GitHub Actions**.
 

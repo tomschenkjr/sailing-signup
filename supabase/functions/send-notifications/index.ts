@@ -1,6 +1,7 @@
 // Drains the notifications outbox and sends each message by email via Resend.
 // Run on a schedule (see README). Env: RESEND_API_KEY, EMAIL_FROM, APP_URL, CRON_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { missingKeyResponse } from './config.ts';
 import { renderNotificationEmail } from './email.ts';
 
 Deno.serve(async (req) => {
@@ -12,7 +13,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('EMAIL_FROM') ?? 'Sailing <onboarding@resend.dev>';
   const appUrl = Deno.env.get('APP_URL') ?? '';
-  if (!apiKey) return new Response('RESEND_API_KEY not set', { status: 500 });
+  if (!apiKey) return missingKeyResponse();
 
   const { data: batch, error } = await db.from('notifications')
     .select('id, kind, subject, body, profiles!inner(email)')

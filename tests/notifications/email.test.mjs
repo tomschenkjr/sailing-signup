@@ -48,3 +48,18 @@ for (const filename of ['confirm-signup.html', 'magic-link.html']) {
     assert.doesNotMatch(html, /ConfirmationURL|TokenHash/);
   });
 }
+
+test('a missing Resend key returns a clear 500 and mentions secrets', async () => {
+  const { missingKeyResponse } = await import('../../supabase/functions/send-notifications/config.ts');
+  const log = console.error;
+  console.error = () => {};
+  try {
+    const res = missingKeyResponse();
+    assert.equal(res.status, 500);
+    const text = await res.text();
+    assert.match(text, /RESEND_API_KEY not set/);
+    assert.match(text, /secret \(not a variable\)/);
+  } finally {
+    console.error = log;
+  }
+});
