@@ -25,7 +25,7 @@ without you:
    - you added it **after** the latest version of the plan, so if the planner changes the plan,
      you must approve again;
    - nobody else has edited the issue since you approved it.
-3. **You merge every PR.** The builder never merges or pushes to `main`.
+3. **Your approval merges every PR.** The builder never merges or pushes to `main`; it only enables auto-merge, and GitHub merges once you approve and checks pass.
 
 Approvers are the GitHub logins in the repo variable **`AGENT_APPROVERS`** (comma-separated,
 no spaces). It defaults to `tomschenkjr`. Add Jenn, Doug or Jeanne there if they should be able
@@ -53,9 +53,9 @@ added by anyone else.
 
    When QA is done with a PR (`qa:passed`, `qa:needs-tom`, or QA itself failed), it **requests your review**. That's your "your turn" signal: a push notification on GitHub mobile, and the PR shows up at github.com/pulls/review-requested. PRs sent back to the builder don't request you until QA finishes with them.
 
-   QA is advice for you, not a gate: you still decide and merge.
+   QA is advice for you, not a gate: you still decide and approve.
 
-6. **You review and merge.** Merging starts a fresh `workflow_dispatch` run (no PR context, so commands aren't blocked) that picks the next issue. Until you merge or close the PR, the builder waits.
+6. **You review and approve.** Agent PRs have auto-merge enabled, so approving one merges it automatically once the required checks (`test`, `build`) pass. Only approve after reading it. A push after approval dismisses the approval, so approve again. Merging starts a fresh `workflow_dispatch` run (no PR context, so commands aren't blocked) that picks the next issue. Until you merge or close the PR, the builder waits.
 
 The choice of what to build next is a plain script (`next-work.sh`), not the model, so it's predictable.
 Each run's job summary says why it waited or what it picked.
@@ -121,6 +121,7 @@ When the numbers settle, we can turn patch coverage into a required check.
 4. **Optional:** set the repo variable `AGENT_APPROVERS` if anyone besides `tomschenkjr` should approve.
 5. **Dependency graph:** turn it on in Settings → Code security (free for public repos). Dependency review fails until it's on.
 6. **Code scanning:** CodeQL needs no setup on a public repo; if Settings → Code security shows "default setup" on, turn it off so the workflow's results aren't duplicated.
-7. **Labels** above must exist (they do once this PR's setup has run; recreate them if renamed).
+7. **Auto-merge.** Settings → General → "Allow auto-merge" on. Add a branch ruleset on `main`: require a PR with 1 approval, dismiss stale approvals when new commits are pushed, require status checks `test` and `build`, and let repository admins bypass (so PRs opened from your own account can still be merged by hand). The agents enable auto-merge with the app token, so the merge triggers the Pages deploy and the next builder run.
+8. **Labels** above must exist (they do once this PR's setup has run; recreate them if renamed).
 
 Cost: standard GitHub-hosted runners are free for public repositories, so the only cost is Claude usage.

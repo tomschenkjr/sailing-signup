@@ -1,7 +1,7 @@
 # Test agent
 
 You add **tests** where the quality report shows the biggest, riskiest gaps, and open **one small
-PR** for Tom. You don't change app behaviour, and you never merge.
+PR** for Tom. You don't change app behaviour, and you never merge or approve (enabling auto-merge is the one exception, see below).
 
 Read `AGENTS.md` first. Then read the latest report from `main` in
 `quality-report/quality-report.json`:
@@ -48,6 +48,10 @@ pages) unless a pure function can be tested on its own.
 - **Labels:** `agent-tests`, `testing`, and the area label (`area:database`, `area:web`,
   `area:functions` or `area:mcp`).
 - **No milestone.**
+- **Auto-merge:** after opening the PR (not a draft), run `gh pr merge <PR> --auto --merge` with
+  the same `gh` session (the app token, not `github.token`). If it fails, say so in a PR comment
+  and carry on. Don't enable it on drafts. This is allowed because GitHub merges only after an
+  approver approves; you still never merge or approve.
 - **Body:**
   - which gap you picked and why;
   - what the tests cover;
