@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile setup · 7 · Welcome aboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.wrap{font-family:'Newsreader', Georgia, serif;color:#15324A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px}
+.h1{margin:0;font:600 30px/1.15 'Newsreader', Georgia, serif;letter-spacing:-.3px}
+.lead{margin:0;font-size:17px;line-height:1.5;color:#3E4C56}
+.hint{margin:0;font-size:14px;line-height:1.45;color:#5E6B73}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600;color:#3E4C56}
+.inp{font:17px 'Newsreader', Georgia, serif;color:#15324A;border:1px solid #DED5C0;border-radius:12px;padding:12px 14px;background:#fff}
+.inp.ro{background:#F6F1E6;color:#5E6B73}
+.opt{display:flex;align-items:flex-start;gap:12px;border:1.5px solid #DED5C0;border-radius:14px;padding:14px;background:#fff;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer}
+.opt.on{border-color:#15324A;box-shadow:inset 0 0 0 1px #15324A}
+.radio{width:22px;height:22px;border-radius:11px;flex-shrink:0;margin-top:1px;box-shadow:inset 0 0 0 2px #DED5C0}
+.opt.on .radio{box-shadow:inset 0 0 0 7px #15324A}
+.ot{font-weight:600;font-size:17px}.os{font-size:14px;color:#5E6B73;margin-top:2px}
+.chip{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 16px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
+.chip.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.btn{border:0;border-radius:12px;background:#E9A71A;color:#15324A;font:700 17px 'Newsreader', Georgia, serif;min-height:52px;padding:0 18px;cursor:pointer}
+.ghost{border:1.5px solid #15324A;border-radius:12px;background:transparent;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;min-height:52px;padding:0 16px}
+.link{border:0;background:none;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;text-decoration:underline;min-height:44px;padding:0 8px}
+.sw{width:48px;height:28px;border-radius:14px;position:relative;flex-shrink:0}
+.sw::after{content:'';position:absolute;top:3px;width:22px;height:22px;border-radius:11px;background:#fff}
+.sw.on{background:#E9A71A}.sw.on::after{left:23px}.sw.off{background:#CFC4AE}.sw.off::after{left:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ECE5D6}
+.calm{background:#FBF3DE;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.5;color:#6B4700}
+</style>
+</helmet>
+<div class="wrap" style="width:390px;min-height:1000px;box-sizing:border-box;background:#F6F1E6;display:flex;flex-direction:column;gap:18px;padding:0 0 28px">
+    <div style="background:#15324A;color:#F6F1E6;padding:48px 24px 28px;border-radius:0 0 28px 28px;display:flex;flex-direction:column;gap:12px">
+      <svg width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 30 Q 16 22 28 30 T 52 30 T 64 30" fill="none" stroke="#E9A71A" stroke-width="3" stroke-linecap="round"/><path d="M0 37 Q 12 29 24 37 T 48 37 T 64 37" fill="none" stroke="#C9D6E0" stroke-width="2" stroke-linecap="round" opacity=".6"/><path d="M32 2v22M32 3l12 19H32M31 7l-9 15h9" fill="none" stroke="#F6F1E6" stroke-width="2" stroke-linejoin="round"/></svg>
+      <h1 class="h1" style="font-size:38px;color:#F6F1E6">Welcome aboard, Priya.</h1>
+      <p class="lead" style="color:#C9D6E0">You’re all set. Here’s what happens next.</p>
+    </div>
+    <section style="margin:0 20px;display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="display:flex;gap:12px;align-items:flex-start"><span style="width:30px;height:30px;border-radius:15px;background:#E9A71A;color:#15324A;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">1</span><div><div style="font-weight:600;font-size:17px">Pick a sail</div><div class="hint">Seats are first come, first served. Full sails have a waitlist.</div></div></div><div class="card" style="display:flex;gap:12px;align-items:flex-start"><span style="width:30px;height:30px;border-radius:15px;background:#E9A71A;color:#15324A;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">2</span><div><div style="font-weight:600;font-size:17px">Bring a guest or two</div><div class="hint">Add them when you sign up, up to the sail’s limit.</div></div></div><div class="card" style="display:flex;gap:12px;align-items:flex-start"><span style="width:30px;height:30px;border-radius:15px;background:#E9A71A;color:#15324A;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">3</span><div><div style="font-weight:600;font-size:17px">Check your email the morning of</div><div class="hint">Weather, where to meet and what to bring.</div></div></div>
+    </section>
+    <section style="margin:0 20px;background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5E6B73">Next open sail</span>
+      <span style="font:600 24px 'Newsreader', Georgia, serif">Fri, Jun 18 · 6:00 PM</span>
+      <span style="font-size:15px;color:#3E4C56">Burnham Harbor · 4 seats open</span>
+    </section>
+    <div style="margin:4px 20px 0;display:flex;flex-direction:column;gap:8px">
+      <button class="btn" style="width:100%">See upcoming sails</button>
+      <a href="#" style="text-align:center;font-size:15px;font-weight:600;padding:10px">Read the FAQ: what to wear, where to park</a>
+    </div>
+  </div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

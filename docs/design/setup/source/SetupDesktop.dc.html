@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile setup · desktop (step 4)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#15324A}
+.wrap{font-family:'Newsreader', Georgia, serif;color:#15324A}
+.card{background:#fff;border:1px solid #DED5C0;border-radius:18px;padding:16px}
+.h1{margin:0;font:600 30px/1.15 'Newsreader', Georgia, serif;letter-spacing:-.3px}
+.lead{margin:0;font-size:17px;line-height:1.5;color:#3E4C56}
+.hint{margin:0;font-size:14px;line-height:1.45;color:#5E6B73}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:600;color:#3E4C56}
+.inp{font:17px 'Newsreader', Georgia, serif;color:#15324A;border:1px solid #DED5C0;border-radius:12px;padding:12px 14px;background:#fff}
+.inp.ro{background:#F6F1E6;color:#5E6B73}
+.opt{display:flex;align-items:flex-start;gap:12px;border:1.5px solid #DED5C0;border-radius:14px;padding:14px;background:#fff;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer}
+.opt.on{border-color:#15324A;box-shadow:inset 0 0 0 1px #15324A}
+.radio{width:22px;height:22px;border-radius:11px;flex-shrink:0;margin-top:1px;box-shadow:inset 0 0 0 2px #DED5C0}
+.opt.on .radio{box-shadow:inset 0 0 0 7px #15324A}
+.ot{font-weight:600;font-size:17px}.os{font-size:14px;color:#5E6B73;margin-top:2px}
+.chip{border:1.5px solid #DED5C0;border-radius:999px;background:#fff;color:#15324A;font:500 16px 'Newsreader', Georgia, serif;padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
+.chip.on{background:#15324A;border-color:#15324A;color:#fff;font-weight:600}
+.btn{border:0;border-radius:12px;background:#E9A71A;color:#15324A;font:700 17px 'Newsreader', Georgia, serif;min-height:52px;padding:0 18px;cursor:pointer}
+.ghost{border:1.5px solid #15324A;border-radius:12px;background:transparent;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;min-height:52px;padding:0 16px}
+.link{border:0;background:none;color:#15324A;font:600 16px 'Newsreader', Georgia, serif;text-decoration:underline;min-height:44px;padding:0 8px}
+.sw{width:48px;height:28px;border-radius:14px;position:relative;flex-shrink:0}
+.sw::after{content:'';position:absolute;top:3px;width:22px;height:22px;border-radius:11px;background:#fff}
+.sw.on{background:#E9A71A}.sw.on::after{left:23px}.sw.off{background:#CFC4AE}.sw.off::after{left:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ECE5D6}
+.calm{background:#FBF3DE;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.5;color:#6B4700}
+</style>
+</helmet>
+<div class="wrap" style="width:1280px;min-height:860px;box-sizing:border-box;background:#F6F1E6;display:flex;flex-direction:column">
+    <header style="height:64px;background:#fff;border-bottom:1px solid #DED5C0;display:flex;align-items:center;padding:0 40px;justify-content:space-between">
+      <span style="font:700 22px 'Newsreader', Georgia, serif">Sailing signup</span><span class="hint" style="font-size:15px">Setting up your profile · Step 4 of 6</span><button class="link" style="text-decoration:none;color:#5E6B73">Skip for now</button>
+    </header>
+    <main style="flex:1;display:grid;grid-template-columns:300px 560px;gap:48px;justify-content:center;padding:48px 40px">
+      <nav aria-label="Setup steps" style="display:flex;flex-direction:column;gap:4px">
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:#15324A;color:#fff">✓</span><span style="font-size:17px;">About you</span></div><div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:#15324A;color:#fff">✓</span><span style="font-size:17px;">Sailing</span></div><div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:#15324A;color:#fff">✓</span><span style="font-size:17px;">Food & drink</span></div><div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #DED5C0;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:#E9A71A;color:#15324A">4</span><span style="font-size:17px;font-weight:600">On the water</span></div><div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:inset 0 0 0 1.5px #DED5C0;color:#5E6B73">5</span><span style="font-size:17px;color:#5E6B73">Music</span></div><div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;"><span style="width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;box-shadow:inset 0 0 0 1.5px #DED5C0;color:#5E6B73">6</span><span style="font-size:17px;color:#5E6B73">Alerts</span></div>
+      </nav>
+      <section style="display:flex;flex-direction:column;gap:18px">
+        <h1 class="h1" style="font-size:36px">How do you do on the water?</h1>
+        <p class="lead">Lake Michigan can get choppy. Knowing ahead lets captains seat you well and warn you on bumpy days.</p>
+        <div role="radiogroup" aria-label="Seasickness" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button class="opt" role="radio" aria-checked="false"><span class="radio"></span><span><div class="ot">I never get seasick</div></span></button><button class="opt on" role="radio" aria-checked="true"><span class="radio"></span><span><div class="ot">Sometimes, on rough days</div><div class=os>We’ll mention it when waves are over 3 ft.</div></span></button><button class="opt" role="radio" aria-checked="false"><span class="radio"></span><span><div class="ot">Often</div><div class=os>A heads-up and a spot with a view of the horizon.</div></span></button><button class="opt" role="radio" aria-checked="false"><span class="radio"></span><span><div class="ot">Not sure yet</div></span></button>
+        </div>
+        <section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><div style="font-weight:600;font-size:16px">Warn me on bumpy days</div><div class="hint">A note in your reminder when waves are over 3 ft or wind over 15 kt</div></div><span class="sw on" role="switch" aria-checked="true" aria-label="Warn me on bumpy days"></span></section>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><button class="ghost">‹ Back</button><button class="btn" style="min-width:200px">Continue</button></div>
+      </section>
+    </main>
+  </div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+/* #63 Profile setup flow (#/setup). Phone first; desktop puts the step list beside the questions. */
+.setup { max-width: 44rem; margin: 0 auto; padding: 0 1rem 2rem; display: grid; gap: 1rem; }
+.setup-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .5rem 0; border-bottom: 1px solid var(--line-soft);
+}
+.setup-head .ui-button { min-height: 44px; }
+.setup-body { display: grid; gap: 1rem; }
+.setup-steps { display: none; }
+.setup-main { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.setup-main h1, .setup-hero h1 { font-size: clamp(1.7rem, 4vw, 2.1rem); margin: 0; outline: none; }
+.setup-progress { height: 8px; border-radius: 4px; background: var(--line-soft); overflow: hidden; margin-top: .4rem; }
+.setup-progress span { display: block; height: 100%; background: var(--mustard); }
+.setup-choice {
+  display: flex; align-items: flex-start; gap: .75rem; min-height: 44px; padding: .8rem;
+  border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer;
+}
+.setup-choice.on { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.setup-choice input { width: 22px; height: 22px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--navy); }
+.setup-choice > span { display: grid; gap: .15rem; }
+.setup-calm { background: var(--calm-bg); color: var(--calm); border-radius: 14px; padding: .75rem .9rem; margin: 0; }
+.setup-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--navy); font-weight: 600; }
+.setup-foot { text-align: center; }
+.setup-main input:not([type="radio"]):not([type="checkbox"]) { width: 100%; min-height: 44px; }
+.setup-main .ui-button.primary, .setup-hero .ui-button.primary { min-height: 52px; }
+
+.setup-start { padding-top: 1rem; }
+.setup-hero {
+  display: grid; gap: .9rem; padding: 1.25rem; border-radius: var(--radius);
+  background: var(--navy); color: var(--card);
+}
+.setup-hero p { margin: 0; color: var(--guest); }
+.setup-hero ol { margin: 0; padding-left: 1.25rem; display: grid; gap: .4rem; }
+.setup-hero li strong { color: var(--card); }
+.setup-hero .ui-button.link, .setup-hero .setup-link { color: var(--card); text-decoration: underline; }
+.setup-next {
+  display: grid; gap: .15rem; padding: .8rem; border: 1px solid var(--harbor); border-radius: 14px;
+  color: var(--card); text-decoration: none;
+}
+.setup-next .small { color: var(--guest); }
+.setup-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--navy); }
+.setup-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  min-height: 44px; padding: .5rem .9rem; border-radius: var(--control-radius);
+  background: var(--calm-bg); color: var(--calm);
+}
+.setup-banner a { color: var(--calm); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 1024px) {
+  .setup:not(.setup-start) { max-width: 60rem; }
+  .setup-body { grid-template-columns: 14rem minmax(0, 1fr); align-items: start; }
+  .setup-steps { display: block; }
+  .setup-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; counter-reset: step; }
+  .setup-steps li {
+    counter-increment: step; padding: .6rem .8rem; border-radius: var(--control-radius); color: var(--muted);
+  }
+  .setup-steps li::before { content: counter(step) '  '; font-weight: 700; }
+  .setup-steps li[aria-current="step"] { background: var(--navy); color: var(--card); font-weight: 600; }
+  .setup-steps li.done { color: var(--navy); }
+  .setup-steps li.done::before { content: '✓  '; }
+  .setup-start { max-width: 34rem; }
+}

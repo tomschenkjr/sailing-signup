@@ -208,9 +208,9 @@ assertEq(Object.keys(opt).includes('Vegetarian') && Object.keys(opt).includes('P
 await q(`select set_my_preferences($1)`, [[opt['Vegetarian'], opt['Motion sensitive']]]);
 await q(`select set_my_preferences($1)`, [[opt['Vegetarian']]]);
 assertEq((await q(`select count(*)::int c from profile_preferences where user_id=$1`, [ids.p6])).rows[0].c, 1, '#6 preferences replace, not append');
-await expectErr(`select add_preference_option('Vegan')`, [], '#6 passengers cannot edit options');
+await expectErr(`select add_preference_option('Kosher')`, [], '#6 passengers cannot edit options');
 await as('s1');
-const vegan = (await q(`select add_preference_option('Vegan') as id`)).rows[0].id;
+const vegan = (await q(`select add_preference_option('Kosher') as id`)).rows[0].id;
 await q(`select rename_preference_option($1, 'Plant-based')`, [vegan]);
 await q(`select delete_preference_option($1)`, [opt['Vegetarian']]);
 assertEq((await q(`select count(*)::int c from profile_preferences where user_id=$1`, [ids.p6])).rows[0].c, 0, '#6 deleting an option clears picks');
@@ -733,5 +733,66 @@ await q(`select set_default_lock_hours(1)`);
 await signAs('p1', lk);
 assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [lk, ids.p1])).rows[0].c, 1, '#60 captains can change the default lock');
 await as('s1'); await q(`select set_default_lock_hours(3)`);
+
+// #63 profile setup
+{
+  await mk('q1');
+  const mig = fs.readFileSync(new URL('20261208000000_profile_setup.sql', dir), 'utf8');
+  const backfill = mig.match(/^update public\.profiles set setup_completed_at = now\(\) where status = 'approved';$/m)?.[0];
+  assertEq(Boolean(backfill), true, '#63 migration backfills approved profiles');
+  const done = async (n) => (await q(`select setup_completed_at is not null as d from profiles where id=$1`, [ids[n]])).rows[0].d;
+
+  // Approving someone after the migration leaves setup open; the backfill closes it for existing members.
+  assertEq(await done('p8'), false, '#63 new approvals still have setup to do');
+  await db.exec(backfill);
+  assertEq([await done('p8'), await done('s1'), await done('q1')], [true, true, false], '#63 backfill marks approved members complete, not pending ones');
+  await q(`update profiles set setup_completed_at = null where id = any($1)`, [[ids.p8, ids.p9, ids.s1]]);
+
+  await as('p8');
+  await q(`select update_my_profile('Pat Eight', '312-555-0100', null, null, null, null, 'a_few', 'Sailed on a dinghy', 'often', false, 'Shellfish allergy')`);
+  assertEq((await q(`select sailing_experience, sailing_note, seasickness, warn_bumpy, dietary_note, phone from profiles where id=$1`, [ids.p8])).rows[0],
+    { sailing_experience: 'a_few', sailing_note: 'Sailed on a dinghy', seasickness: 'often', warn_bumpy: false, dietary_note: 'Shellfish allergy', phone: '312-555-0100' }, '#63 new fields save');
+  await q(`select update_my_profile('Pat Eight', '312-555-0100', false)`);
+  assertEq((await q(`select sailing_experience, seasickness, warn_bumpy, dietary_note, notify_new_sails from profiles where id=$1`, [ids.p8])).rows[0],
+    { sailing_experience: 'a_few', seasickness: 'often', warn_bumpy: false, dietary_note: 'Shellfish allergy', notify_new_sails: false }, '#63 null leaves new fields as they are');
+  await q(`select update_my_profile('Pat Eight', '312-555-0100', true, null, null, null, null, null, null, null, '')`);
+  assertEq((await q(`select dietary_note from profiles where id=$1`, [ids.p8])).rows[0].dietary_note, null, '#63 a blank note clears it');
+  await expectErr(`select update_my_profile('Pat', null, null, null, null, null, 'expert')`, [], '#63 bad experience rejected');
+  await expectErr(`select update_my_profile('Pat', null, null, null, null, null, null, null, 'always')`, [], '#63 bad seasickness rejected');
+  await expectErr(`select update_my_profile('Pat', null, null, null, null, null, null, $1)`, ['x'.repeat(281)], '#63 long note rejected');
+
+  const motion = async (n) => (await q(`select count(*)::int c from profile_preferences pp join preference_options o on o.id = pp.option_id
+    where pp.user_id=$1 and o.label='Motion sensitive'`, [ids[n]])).rows[0].c;
+  assertEq(await motion('p8'), 1, '#63 seasickness often adds Motion sensitive');
+  await q(`select set_my_preferences($1)`, [[opt['Halal']]]);
+  assertEq(await motion('p8'), 1, '#63 saving food picks keeps Motion sensitive');
+  await q(`select update_my_profile('Pat Eight', '312-555-0100', null, null, null, null, null, null, 'unsure')`);
+  assertEq(await motion('p8'), 0, '#63 seasickness unsure removes Motion sensitive');
+  await q(`select update_my_profile('Pat Eight', '312-555-0100', null, null, null, null, null, null, 'sometimes')`);
+  assertEq(await motion('p8'), 1, '#63 seasickness sometimes adds it again');
+
+  assertEq(await done('p8'), false, '#63 saving answers does not finish setup');
+  await q(`select complete_profile_setup()`);
+  await q(`select complete_profile_setup()`);
+  assertEq([await done('p8'), await done('p9')], [true, false], '#63 complete_profile_setup only affects the caller');
+
+  // Other passengers cannot read the new fields; captains can.
+  await db.exec(`set role authenticated`);
+  assertEq((await q(`select id from profiles where seasickness is not null`)).rows.map((r) => r.id), [ids.p8], '#63 passengers only see their own answers');
+  assertEq(Object.keys((await q(`select * from member_directory limit 1`)).rows[0]).sort(), ['email', 'full_name', 'id', 'role'], '#63 member directory stays minimal');
+  await db.exec(`reset role`);
+  await as('s1');
+  await db.exec(`set role authenticated`);
+  assertEq((await q(`select id from profiles where seasickness is not null`)).rows.map((r) => r.id), [ids.p8], '#63 captains read the answers');
+  await db.exec(`reset role`);
+  await as('p8');
+  await expectErr(`select add_preference_option('Kosher-style', 'food')`, [], '#63 passengers cannot add options');
+  await as('s1');
+  const kid = (await q(`select add_preference_option('Dairy-free', 'food') as id`)).rows[0].id;
+  assertEq((await q(`select category from preference_options where id=$1`, [kid])).rows[0].category, 'food', '#63 options take a category');
+  await expectErr(`select add_preference_option('Odd', 'weird')`, [], '#63 bad category rejected');
+  assertEq((await q(`select label, category from preference_options where label in ('Vegan','Motion sensitive','Halal') order by label`)).rows.map((r) => r.category),
+    ['food', 'comfort', 'food'], '#63 existing options categorised, Vegan seeded');
+}
 
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

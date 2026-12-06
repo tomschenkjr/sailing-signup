@@ -67,3 +67,7 @@ Weather comes only from Tom's own MCP servers, so the app adds no new data route
 Both are open `/sse` endpoints (no token needed). Override with `MARINE_MCP_URL` / `WEATHER_MCP_URL` secrets if they move.
 
 The forecast thresholds and parser are in [verdict.ts](../supabase/functions/refresh-weather/verdict.ts). Deploy Supabase creates the private photo bucket and schedules cleanup. Removing a question, photo, or event header queues its files for deletion through the Storage API.
+
+## Profile setup (#63)
+
+No new secrets or dashboard steps. Order: apply the migration (`20261208000000_profile_setup.sql`) first, then deploy the web build and the `music-connect` function. The web build reads the new profile columns, and the migration marks everyone already approved as set up so they skip the flow. `music-connect` only sends the new `return_to` column when connecting from the setup flow, so it keeps working before the migration is applied.

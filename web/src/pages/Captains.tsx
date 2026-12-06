@@ -14,11 +14,12 @@ import '../styles/captain.css';
 // #15: the captains-only area (formerly "Admin").
 export default function Captains() {
   const { profile: me } = useSession();
+  const [prefCategory, setPrefCategory] = useState('food');
   const { data, error, setError, busy, act } = useLoader(async () => {
     const [people, events, prefs, settings, tiers] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at'),
       supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
-      supabase.from('preference_options').select('id, label').order('label'),
+      supabase.from('preference_options').select('id, label, category').order('label'),
       supabase.from('settings').select('default_guest_limit, default_lock_hours').maybeSingle(),
       supabase.from('member_tiers').select('user_id, tier'),   // #64: captains only
     ]);
@@ -156,9 +157,16 @@ export default function Captains() {
 
       <Section title="Passenger preferences">
         <p className="muted small">Options passengers can pick on their Profile. Captains see picks next to names on each sail.</p>
-        <EditableList busy={busy} addLabel="New option, e.g. Vegan"
-          items={data?.prefs ?? []}
-          onAdd={(label) => act(() => rpc('add_preference_option', { p_label: label }))}
+        <FormField label="Category for new options" hint="Food options show on the food step of profile setup.">
+          {(field) => <select {...field} value={prefCategory} onChange={(e) => setPrefCategory(e.target.value)}>
+            <option value="food">Food and drink</option>
+            <option value="comfort">Comfort</option>
+            <option value="other">Other</option>
+          </select>}
+        </FormField>
+        <EditableList busy={busy} addLabel="New option, e.g. Kosher"
+          items={(data?.prefs ?? []).map((o) => ({ id: o.id, label: o.label }))}
+          onAdd={(label) => act(() => rpc('add_preference_option', { p_label: label, p_category: prefCategory }))}
           onRename={(id, label) => act(() => rpc('rename_preference_option', { p_id: id, p_label: label }))}
           onDelete={(id) => act(() => rpc('delete_preference_option', { p_id: id }))}
           deleteWarning={(l) => `Remove “${l}”? Anyone who picked it will have it cleared.`} />

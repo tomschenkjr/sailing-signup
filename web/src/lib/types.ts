@@ -1,5 +1,8 @@
 export type Role = 'passenger' | 'captain';
 
+export type SailingExperience = 'never' | 'a_few' | 'regular' | 'crew';
+export type Seasickness = 'never' | 'sometimes' | 'often' | 'unsure';
+
 export interface Profile {
   id: string;
   email: string;
@@ -12,6 +15,13 @@ export interface Profile {
   notify_chat: boolean;
   notify_announcements: boolean;
   previous_emails: string[];     // #30
+  // #63 profile setup. Visible to the owner and captains only.
+  sailing_experience: SailingExperience | null;
+  sailing_note: string | null;
+  seasickness: Seasickness | null;
+  warn_bumpy: boolean;
+  dietary_note: string | null;
+  setup_completed_at: string | null;
   created_at: string;
 }
 
@@ -109,6 +119,7 @@ export interface GuestDetail {
 export interface PreferenceOption {
   id: string;
   label: string;
+  category?: 'food' | 'comfort' | 'other';   // #63
 }
 
 export interface ProfilePreference {

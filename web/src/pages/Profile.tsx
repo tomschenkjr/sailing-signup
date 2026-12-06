@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import type { MusicService, PreferenceOption, ProfileMusic } from '../lib/types';
-import { ChipInput, ErrorNote } from '../components';
+import type { MusicService, PreferenceOption, ProfileMusic, SailingExperience, Seasickness } from '../lib/types';
+import { ChipInput, ErrorNote, SetupBanner } from '../components';
 import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
 import { Avatar } from '../ui/seating';
 import '../styles/passenger.css';
 import { MusicConnections } from './MusicConnections';
 import { ChangeEmail } from './ChangeEmail';
+import { GENRES } from '../lib/genres';
+import { EXPERIENCE_CHOICES, SEASICKNESS_CHOICES } from '../lib/setup';
 
-const GENRES = ['Yacht rock', 'Classic rock', 'Soul', 'Neo-soul', 'Jazz', 'Hip-hop', 'R&B', 'Indie', 'House', 'Disco', 'Country', 'Reggae', 'City pop', 'Latin', 'Pop'];
 const SERVICES: [MusicService, string][] = [['tidal', 'Tidal'], ['spotify', 'Spotify'], ['apple_music', 'Apple Music'], ['other', 'Other']];
 
+interface About { experience: SailingExperience | ''; sailingNote: string; seasickness: Seasickness | ''; warnBumpy: boolean; dietaryNote: string }
+
 function profileSnapshot(name: string, phone: string, notify: Record<string, boolean>, picked: Set<string>,
-  genres: string[], artists: string[], songs: string[], service: string, serviceUrl: string) {
-  return JSON.stringify([name.trim(), phone.trim(), notify, [...picked].sort(), genres, artists, songs, service, serviceUrl.trim()]);
+  genres: string[], artists: string[], songs: string[], service: string, serviceUrl: string, about: About) {
+  return JSON.stringify([name.trim(), phone.trim(), notify, [...picked].sort(), genres, artists, songs, service, serviceUrl.trim(),
+    about.experience, about.sailingNote.trim(), about.seasickness, about.warnBumpy, about.dietaryNote.trim()]);
 }
 
 export default function ProfilePage() {
@@ -27,6 +31,12 @@ export default function ProfilePage() {
     chat: profile?.notify_chat ?? true,
     announcements: profile?.notify_announcements ?? true,
   });
+  const [experience, setExperience] = useState<SailingExperience | ''>(profile?.sailing_experience ?? '');
+  const [sailingNote, setSailingNote] = useState(profile?.sailing_note ?? '');
+  const [seasickness, setSeasickness] = useState<Seasickness | ''>(profile?.seasickness ?? '');
+  const [warnBumpy, setWarnBumpy] = useState(profile?.warn_bumpy ?? true);
+  const [dietaryNote, setDietaryNote] = useState(profile?.dietary_note ?? '');
+  const about: About = { experience, sailingNote, seasickness, warnBumpy, dietaryNote };
   const [options, setOptions] = useState<PreferenceOption[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [genres, setGenres] = useState<string[]>([]);
@@ -68,13 +78,13 @@ export default function ProfilePage() {
       setService(m?.service ?? '');
       setServiceUrl(m?.service_url ?? '');
       setSavedSnapshot(profileSnapshot(name, phone, notify, chosen, m?.genres ?? [], m?.artists ?? [],
-        m?.songs ?? [], m?.service ?? '', m?.service_url ?? ''));
+        m?.songs ?? [], m?.service ?? '', m?.service_url ?? '', about));
     }
     void load();
     return () => { active = false; };
   }, [profileId, loadAttempt]);
 
-  const currentSnapshot = profileSnapshot(name, phone, notify, picked, genres, artists, songs, service, serviceUrl);
+  const currentSnapshot = profileSnapshot(name, phone, notify, picked, genres, artists, songs, service, serviceUrl, about);
   const changed = savedSnapshot !== null && savedSnapshot !== currentSnapshot;
   const saved = didSave && !changed && !busy && !error;
 
@@ -94,6 +104,8 @@ export default function ProfilePage() {
         p_full_name: name, p_phone: phone,
         p_notify_new_sails: notify.new_sails, p_notify_my_seat: notify.my_seat,
         p_notify_chat: notify.chat, p_notify_announcements: notify.announcements,
+        p_sailing_experience: experience || null, p_sailing_note: sailingNote,
+        p_seasickness: seasickness || null, p_warn_bumpy: warnBumpy, p_dietary_note: dietaryNote,
       });
       await rpc('set_my_preferences', { p_option_ids: [...picked] });
       await rpc('set_my_music', {
@@ -120,6 +132,7 @@ export default function ProfilePage() {
 
   return (
     <div className="sailing-profile stack">
+      <SetupBanner />
       <header className="sailing-profile-header">
         <Avatar name={profile?.full_name || profile?.email || ''} variant="captain" size="large" />
         <div>
@@ -140,6 +153,30 @@ export default function ProfilePage() {
         </section>
 
         <section className="card stack-s">
+          <h2>Sailing</h2>
+          <p className="muted small m0">Only captains see these.</p>
+          <FormField label="Have you sailed before?">
+            {(field) => <select {...field} value={experience} onChange={(e) => setExperience(e.target.value as SailingExperience | '')}>
+              <option value="">Not saying</option>
+              {EXPERIENCE_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.title}</option>)}
+            </select>}
+          </FormField>
+          <FormField label="Anything else about your sailing?">
+            {(field) => <input {...field} maxLength={280} value={sailingNote} onChange={(e) => setSailingNote(e.target.value)} />}
+          </FormField>
+          <FormField label="Seasickness" hint="Choosing sometimes or often adds Motion sensitive below.">
+            {(field) => <select {...field} value={seasickness} onChange={(e) => setSeasickness(e.target.value as Seasickness | '')}>
+              <option value="">Not saying</option>
+              {SEASICKNESS_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.title}</option>)}
+            </select>}
+          </FormField>
+          <ToggleSwitch checked={warnBumpy} onChange={(e) => setWarnBumpy(e.target.checked)}>
+            <strong>Warn me on bumpy days</strong>
+            <span className="muted small">A note in your reminder when waves are over 3 ft or wind over 15 kt</span>
+          </ToggleSwitch>
+        </section>
+
+        <section className="card stack-s">
           <h2>Preferences</h2>
           <p className="muted small m0">Only captains see these. Change them anytime.</p>
           <div className="chips" role="group" aria-label="Preferences">
@@ -147,6 +184,9 @@ export default function ProfilePage() {
               <ToggleChip key={o.id} selected={picked.has(o.id)} onClick={() => toggle(o.id)}>{o.label}</ToggleChip>
             ))}
           </div>
+          <FormField label="Allergies or anything else" hint="Serious allergy? Tell a captain too.">
+            {(field) => <input {...field} maxLength={280} value={dietaryNote} onChange={(e) => setDietaryNote(e.target.value)} />}
+          </FormField>
         </section>
 
         <section className="card stack-s">

@@ -40,7 +40,14 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-US', {
 type Profile = {
   id: string; email: string; full_name: string; role: string; status: string; phone: string | null; previous_emails: string[];
   notify_new_sails: boolean; notify_my_seat: boolean; notify_chat: boolean; notify_announcements: boolean;
+  sailing_experience: string | null; seasickness: string | null; dietary_note: string | null; setup_completed_at: string | null;
 };
+
+/** The profile-setup answers captains see (#63). Experience: never | a_few | regular | crew. Seasickness: never | sometimes | often | unsure. */
+const setupFields = (p: Profile) => ({
+  sailing_experience: p.sailing_experience, seasickness: p.seasickness, dietary_note: p.dietary_note,
+  setup_done: Boolean(p.setup_completed_at),
+});
 
 const ok = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: (e as Error).message ?? String(e) }] });
@@ -53,7 +60,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 async function people(): Promise<Profile[]> {
-  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone, previous_emails, notify_new_sails, notify_my_seat, notify_chat, notify_announcements');
+  const { data, error } = await admin.from('profiles').select('id, email, full_name, role, status, phone, previous_emails, notify_new_sails, notify_my_seat, notify_chat, notify_announcements, sailing_experience, seasickness, dietary_note, setup_completed_at');
   if (error) throw error;
   return data as Profile[];
 }
@@ -102,9 +109,13 @@ async function sailDetail(sailId: string) {
   const s = sail.data;
   const g = (signups.data ?? []) as { id: string; user_id: string | null; host_user_id: string | null; guest_name: string | null; status: string; added_by: string | null; confirmed_at: string | null }[];
   const noteOf = (id: string) => (notes.data ?? []).find((n) => n.signup_id === id)?.notes ?? undefined;
+  const answersOf = (id: string) => {
+    const p = all.find((a) => a.id === id);
+    return p ? { sailing_experience: p.sailing_experience, seasickness: p.seasickness, dietary_note: p.dietary_note } : {};
+  };
   const person = (x: (typeof g)[number]) => x.guest_name
     ? { name: x.guest_name, guest_of: x.host_user_id === actor!.id ? `${name(x.host_user_id)} (you)` : name(x.host_user_id), notes: noteOf(x.id) }
-    : { name: name(x.user_id), preferences: x.user_id ? prefsOf(x.user_id) : [], invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined };
+    : { name: name(x.user_id), preferences: x.user_id ? prefsOf(x.user_id) : [], ...(x.user_id ? answersOf(x.user_id) : {}), invited_by: x.added_by && x.added_by !== x.user_id ? name(x.added_by) : undefined };
   return {
     id: s.id, title: s.title, when: `${when(s.starts_at)} – ${when(s.ends_at)}`,
     starts_at: s.starts_at, ends_at: s.ends_at, status: s.status, event_tag: s.event_tag,
@@ -144,7 +155,7 @@ server.registerTool('list_sails', {
 }));
 
 server.registerTool('get_sail', {
-  description: 'Full detail for one sail: captains, passengers (with their preferences), holds, waitlist, bring list, messages, weather.',
+  description: 'Full detail for one sail: captains, passengers (with their preferences, sailing experience, seasickness and dietary note), holds, waitlist, bring list, messages, weather.',
   inputSchema: { sail_id: sailId },
 }, wrap(async ({ sail_id }) => sailDetail(sail_id)));
 
@@ -333,6 +344,7 @@ server.registerTool('list_accounts', {
     tier: p.role === 'passenger' ? tierOf.get(p.id) ?? null : undefined,
     id: p.id, name: p.full_name, email: p.email, previous_emails: p.previous_emails ?? [], phone: p.phone, role: p.role, status: p.status,
     emails: { new_sails: p.notify_new_sails, my_seat: p.notify_my_seat, chat: p.notify_chat, announcements: p.notify_announcements },
+    ...setupFields(p),
   }));
 }));
 

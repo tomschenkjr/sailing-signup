@@ -3,6 +3,9 @@ import type { Forecast } from './lib/types';
 import { fmtStamp } from './lib/format';
 import { RemovableChip } from './ui/controls';
 import { StatusBadge } from './ui/seating';
+import { useSession } from './lib/session';
+import { needsSetup } from './lib/setup';
+import './styles/setup.css';
 
 /** Conditions are only shown within a day of the sail; marine forecasts change too much before that. */
 const WINDOW_MS = 24 * 3600_000;
@@ -185,6 +188,18 @@ export function MessageItem({ m, authorName, canEdit, canDelete, busy, onEdit, o
           </div>
         </form>
       ) : <div className="pre">{m.body}</div>}
+    </div>
+  );
+}
+
+/** #63: a slim reminder on Sails and Profile until the setup flow is finished. */
+export function SetupBanner() {
+  const { profile } = useSession();
+  if (!needsSetup(profile)) return null;
+  return (
+    <div className="setup-banner" role="note">
+      <span>Finish setting up your profile</span>
+      <a href="#/setup">Continue setup →</a>
     </div>
   );
 }
