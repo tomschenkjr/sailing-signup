@@ -51,6 +51,8 @@ added by anyone else.
    - `qa:changes-requested`: on an `agent` PR, the builder is sent back to fix it, and QA reviews again. That happens at most twice.
    - `qa:needs-tom`: a decision only you can make, or round 3.
 
+   When QA is done with a PR (`qa:passed`, `qa:needs-tom`, or QA itself failed), it **requests your review**. That's your "your turn" signal: a push notification on GitHub mobile, and the PR shows up at github.com/pulls/review-requested. PRs sent back to the builder don't request you until QA finishes with them.
+
    QA is advice for you, not a gate: you still decide and merge.
 
 6. **You review and merge.** Merging starts the next issue. Until you merge or close the PR, the builder waits.
