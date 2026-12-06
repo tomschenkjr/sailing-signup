@@ -476,6 +476,40 @@ await expectErr(`select create_sail_with_meeting_spot('Invalid pin', now(), now(
 assertEq((await q("select count(*)::int as total from sails where title = 'Invalid pin'")).rows[0].total, 0,
   'invalid pin did not leave a half-created sail');
 
+// #22: create_sail / update_sail take a location, and the emails include it.
+const createWith = (title, location) => q(
+  `select create_sail($1, now() + interval '3 days', now() + interval '3 days 3 hours', null, null, null, 1, null, true, null, 2, $2) as id`,
+  [title, location]);
+const locSail = (await createWith('Located sail', '  Monroe Harbor, Dock C ')).rows[0].id;
+const bareSail = (await createWith('Bare sail', null)).rows[0].id;
+assertEq((await readMeeting(locSail)).location, 'Monroe Harbor, Dock C', '#22 create_sail stores a trimmed location');
+assertEq((await readMeeting(bareSail)).location, null, '#22 create_sail without a location stores none');
+await q("select update_sail($1, 'Located sail', null, null, null, null, null, null, 'Burnham Harbor, 500 E Waldron Dr')", [bareSail]);
+assertEq((await readMeeting(bareSail)).location, 'Burnham Harbor, 500 E Waldron Dr', '#22 update_sail sets a location');
+await q("select update_sail($1, 'Located sail', null, null, null, null, null, null)", [bareSail]);
+assertEq((await readMeeting(bareSail)).location, 'Burnham Harbor, 500 E Waldron Dr', '#22 update_sail without p_location keeps it');
+await q("select update_sail($1, 'Located sail', null, null, null, null, null, null, '')", [bareSail]);
+assertEq((await readMeeting(bareSail)).location, null, '#22 update_sail with an empty location clears it');
+await q("select update_sail($1, 'Pinned', null, null, null, null, null, null, 'Pier 1')", [locSail]);
+await q('select update_sail_with_meeting_spot($1, $2, null, null, null, null, null, 2, $3, 41.8, -87.6)', [locSail, 'Pinned', 'Pier 1']);
+await q("select update_sail($1, 'Pinned', null, null, null, null, null, null, '')", [locSail]);
+assertEq(await readMeeting(locSail), { location: null, meeting_latitude: null, meeting_longitude: null }, '#22 clearing the location clears its pin');
+await q("select update_sail($1, 'Pinned', null, null, null, null, null, null, 'Monroe Harbor, Dock C')", [locSail]);
+await db.exec('reset role; set role service_role');
+const locMail = async (subject, like) => (await q(
+  'select count(*)::int c from notifications where subject like $1 and body like $2', [subject, like])).rows[0].c;
+assertEq((await q("select count(*)::int c from notifications where body like '%Located sail on%' and body like '%Meeting spot: Monroe Harbor, Dock C%'")).rows[0].c > 0, true,
+  '#22 new-sail email includes the location');
+assertEq((await q("select count(*)::int c from notifications where body like '%Bare sail on%' and body like '%Meeting spot%'")).rows[0].c, 0,
+  '#22 new-sail email for a sail without a location has no meeting spot');
+await db.exec('reset role; set role authenticated');
+await as('s1');
+await q("select update_sail($1, 'Pinned', now() + interval '3 days 1 hour', now() + interval '3 days 4 hours', null, null, null, null)", [locSail]);
+await db.exec('reset role; set role service_role');
+assertEq(await locMail('Time changed: Pinned%', '%Meeting spot: Monroe Harbor, Dock C%') > 0, true, '#22 time-changed email includes the location');
+await db.exec('reset role; set role authenticated');
+await as('s1');
+
 const photoEvent = (await q("select add_event_type('Photo test', 'Short summary') as id")).rows[0].id;
 await q("select update_event_type_details($1, 'Photo test', 'Short summary', 'Longer sailing details.')", [photoEvent]);
 const eventObjectPath = (id) => `events/${photoEvent}/${id}`;

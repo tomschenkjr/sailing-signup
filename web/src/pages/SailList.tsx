@@ -116,6 +116,7 @@ function SailListView({ filter, setFilter }: { filter: Filter; setFilter: (f: Fi
           <div>
             <h2>{next.title}</h2>
             <time dateTime={next.starts_at}>{fmtRange(next.starts_at, next.ends_at)}</time>
+            {next.location && <p className="small m0">{next.location}</p>}
           </div>
           <SailEvent tag={next.event_tag} description={next.event_tag ? data.eventInfo.get(next.event_tag) : null} />
           <SailOccupancy sail={next} crewing={data.crewing.has(next.id)} confirmed={data.mine.get(next.id)?.status === 'confirmed'} onDark />
