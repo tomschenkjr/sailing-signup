@@ -3,22 +3,24 @@ import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
 import { displayName, fmtStamp } from '../lib/format';
-import type { EventType, PreferenceOption, Profile } from '../lib/types';
+import type { EventType, MemberTier, PreferenceOption, Profile } from '../lib/types';
 import { EditableList, ErrorNote, Section, useLoader } from '../components';
 import { Button, FormField } from '../ui/controls';
 import { Avatar } from '../ui/seating';
 import { EventImageEditor } from './EventImageEditor';
+import { TierBadge, TierSelect, type Tier } from './Tiers';
 import '../styles/captain.css';
 
 // #15: the captains-only area (formerly "Admin").
 export default function Captains() {
   const { profile: me } = useSession();
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const [people, events, prefs, settings] = await Promise.all([
+    const [people, events, prefs, settings, tiers] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at'),
       supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
       supabase.from('preference_options').select('id, label').order('label'),
       supabase.from('settings').select('default_guest_limit').maybeSingle(),
+      supabase.from('member_tiers').select('user_id, tier'),   // #64: captains only
     ]);
     if (people.error) throw people.error;
     return {
@@ -26,10 +28,13 @@ export default function Captains() {
       events: (events.data ?? []) as EventType[],
       prefs: (prefs.data ?? []) as PreferenceOption[],
       guestLimit: (settings.data?.default_guest_limit as number | undefined) ?? 2,
+      tiers: new Map(((tiers.data ?? []) as MemberTier[]).map((t) => [t.user_id, t.tier])),
     };
   }, []);
 
   const [guestLimit, setGuestLimit] = useState(2);
+  // #64: the tier each waiting person will get when approved (3 unless a captain picks another).
+  const [approveTier, setApproveTier] = useState<Record<string, Tier>>({});
   useEffect(() => { if (data) setGuestLimit(data.guestLimit); }, [data]);
 
   const people = data?.people ?? [];
@@ -47,6 +52,7 @@ export default function Captains() {
 
       <Section title="Waiting for approval" right={<span className="captain-pending-count" aria-label={`${pending.length} waiting`}>{pending.length}</span>}>
         {pending.length === 0 && <p className="muted small">No one waiting.</p>}
+        {pending.length > 0 && <p className="muted small m0">Pick a passenger’s tier as you approve them. Only captains see tiers.</p>}
         {pending.length > 0 && (
           <ul className="captain-approvals">
             {pending.map((p) => (
@@ -59,7 +65,13 @@ export default function Captains() {
                   </div>
                 </div>
                 <div className="captain-actions">
-                  <Button disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}
+                  {p.role === 'passenger' && (
+                    <TierSelect who={displayName(p)} value={approveTier[p.id] ?? 3} disabled={busy}
+                      onChange={(tier) => setApproveTier({ ...approveTier, [p.id]: tier })} />
+                  )}
+                  <Button disabled={busy} onClick={() => act(() => p.role === 'passenger'
+                    ? rpc('approve_member', { p_user: p.id, p_tier: approveTier[p.id] ?? 3 })
+                    : rpc('set_account_status', { p_user: p.id, p_status: 'approved' }))}
                     aria-label={`Approve ${displayName(p)}`}>Approve</Button>
                   <Button variant="secondary" disabled={busy} onClick={() => act(() => rpc('set_account_status', { p_user: p.id, p_status: 'rejected' }))}
                     aria-label={`Decline ${displayName(p)}`}>Decline</Button>
@@ -81,6 +93,7 @@ export default function Captains() {
                   <div className="row wrap gap-s">
                     <strong>{displayName(p)}</strong>
                     {p.role === 'captain' && <span className="captain-view-label">Captain</span>}
+                    {p.role === 'passenger' && <TierBadge tier={data?.tiers.get(p.id)} />}
                   </div>
                   <p className="muted small m0">{p.email}{p.phone ? ` · ${p.phone}` : ''}</p>
                   {(p.previous_emails ?? []).length > 0 && <p className="muted small m0">Previously {p.previous_emails.join(', ')}</p>}
@@ -88,6 +101,10 @@ export default function Captains() {
               </div>
               {p.id !== me?.id && (
                 <div className="captain-actions">
+                  {p.role === 'passenger' && (
+                    <TierSelect who={displayName(p)} value={data?.tiers.get(p.id) ?? null} disabled={busy}
+                      onChange={(tier) => act(() => rpc('set_tier', { p_user: p.id, p_tier: tier }))} />
+                  )}
                   <Button variant="ghost" disabled={busy} aria-label={`Make ${displayName(p)} ${p.role === 'captain' ? 'a passenger' : 'a captain'}`}
                     onClick={() =>
                       act(() => rpc('set_role', { p_user: p.id, p_role: p.role === 'captain' ? 'passenger' : 'captain' }))}>

@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { fmtDay, fmtRange, fmtTime } from '../lib/format';
+import { fmtRange } from '../lib/format';
 import type { Forecast, Sail, Signup } from '../lib/types';
 import { ErrorNote, useLoader, WeatherBadge } from '../components';
 import { Button, ToggleChip } from '../ui/controls';
-import { SeatStrip, StatusBadge } from '../ui/seating';
+import { StatusBadge } from '../ui/seating';
+import { SailEvent, SailOccupancy, SailTicket } from './SailCards';
+import SailCalendar from './SailCalendar';
 import '../styles/passenger.css';
+import '../styles/calendar.css';
 
 const filters = [
   ['all', 'All'],
@@ -15,12 +18,59 @@ const filters = [
   ['mine', 'My sails'],
 ] as const;
 
-type Filter = typeof filters[number][0];
+export type Filter = typeof filters[number][0];
+export type SailsView = 'list' | 'calendar';
 
-export default function SailList() {
-  const { profile, isCaptain } = useSession();
-  const [showPast, setShowPast] = useState(false);
+// #67: the List / Calendar choice is remembered per device.
+const VIEW_KEY = 'sails-view';
+export function savedView(): SailsView {
+  try { return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list'; } catch { return 'list'; }
+}
+function saveView(view: SailsView) {
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: not remembered */ }
+}
+
+/** The Sails tab: `#/sails` (list) or `#/sails/calendar[/YYYY-MM]`; `#/` uses the saved view. */
+export default function SailList({ view = savedView(), month }: { view?: SailsView; month?: string }) {
+  const { isCaptain } = useSession();
   const [filter, setFilter] = useState<Filter>('all');
+
+  const show = (next: SailsView) => {
+    saveView(next);
+    navigate(next === 'calendar' ? '/sails/calendar' : '/sails');
+  };
+
+  return (
+    <div className={`sailing-list stack sails-${view}`}>
+      <div className="sails-head">
+        <h1 className="m0">Sails</h1>
+        <div className="chips sails-filters" role="group" aria-label="Filter sails">
+          {filters.map(([key, label]) => (
+            <ToggleChip key={key} selected={filter === key} onClick={() => setFilter(key)}>{label}</ToggleChip>
+          ))}
+        </div>
+        <div className="sails-switch" role="group" aria-label="View sails as">
+          <button type="button" aria-pressed={view === 'list'} onClick={() => show('list')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" />
+            </svg>List
+          </button>
+          <button type="button" aria-pressed={view === 'calendar'} onClick={() => show('calendar')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
+            </svg>Calendar
+          </button>
+        </div>
+        {isCaptain && <Button className="sails-add" onClick={() => navigate('/new')}>+ Add sail</Button>}
+      </div>
+      {view === 'calendar' ? <SailCalendar month={month} filter={filter} /> : <SailListView filter={filter} setFilter={setFilter} />}
+    </div>
+  );
+}
+
+function SailListView({ filter, setFilter }: { filter: Filter; setFilter: (f: Filter) => void }) {
+  const { profile } = useSession();
+  const [showPast, setShowPast] = useState(false);
 
   const { data, error, setError } = useLoader(async () => {
     const now = new Date().toISOString();
@@ -53,12 +103,9 @@ export default function SailList() {
   });
 
   return (
-    <div className="sailing-list stack">
+    <>
       <ErrorNote error={error} onClose={() => setError(null)} />
-      <div className="page-head">
-        <h1 className="m0">{showPast ? 'Past sails' : 'Upcoming sails'}</h1>
-        {isCaptain && <Button onClick={() => navigate('/new')}>+ Add sail</Button>}
-      </div>
+      {showPast && <h2 className="m0 sails-subhead">Past sails</h2>}
 
       {next && data && (
         <a href={`#/sail/${next.id}`} className="card sailing-next">
@@ -77,14 +124,6 @@ export default function SailList() {
             <span>Details →</span>
           </div>
         </a>
-      )}
-
-      {data && sails.length > 0 && (
-        <div className="chips" role="group" aria-label="Filter sails">
-          {filters.map(([key, label]) => (
-            <ToggleChip key={key} selected={filter === key} onClick={() => setFilter(key)}>{label}</ToggleChip>
-          ))}
-        </div>
       )}
 
       {data && sails.length === 0 && (
@@ -116,77 +155,6 @@ export default function SailList() {
       <Button variant="ghost" className="sailing-past" onClick={() => { setShowPast(!showPast); setFilter('all'); }}>
         {showPast ? '← Back to upcoming sails' : 'Show past sails'}
       </Button>
-    </div>
-  );
-}
-
-function SailEvent({ tag, description }: { tag: string | null; description?: string | null }) {
-  if (!tag) return null;
-  return <p className="sailing-event m0"><strong>{tag}{description ? ':' : ''}</strong>{description && ` ${description}`}</p>;
-}
-
-function SailTicket({ sail, mine, crewing, forecast, description }: {
-  sail: Sail;
-  mine?: Signup;
-  crewing: boolean;
-  forecast?: Forecast;
-  description?: string | null;
-}) {
-  const date = new Date(sail.starts_at);
-  const tz = { timeZone: 'America/Chicago' };
-  const cancelled = sail.status === 'cancelled';
-  const open = Math.max(0, sail.passenger_capacity - sail.confirmed_count);
-
-  return (
-    <a href={`#/sail/${sail.id}`} className="card sailing-ticket">
-      <div className="sailing-ticket-date" aria-hidden="true">
-        <span>{fmtDay(sail.starts_at).split(',')[0]}</span>
-        <strong>{date.toLocaleDateString('en-US', { ...tz, day: 'numeric' })}</strong>
-        <span>{date.toLocaleDateString('en-US', { ...tz, month: 'short' })}</span>
-      </div>
-      <div className="sailing-ticket-body">
-        <div className="row between wrap">
-          <h2 className="m0">{sail.title}</h2>
-          {cancelled ? <StatusBadge tone="warn">Cancelled</StatusBadge>
-            : crewing ? <StatusBadge tone="good">You’re captaining</StatusBadge>
-            : mine?.status === 'confirmed' ? <StatusBadge tone="good">You’re aboard</StatusBadge>
-            : mine?.status === 'waitlist' && <StatusBadge tone="calm">Waitlist</StatusBadge>}
-        </div>
-        <time className="muted small" dateTime={sail.starts_at}>
-          <span className="sr-only">{fmtDay(sail.starts_at)} · </span>{fmtTime(sail.starts_at)}–{fmtTime(sail.ends_at)}
-        </time>
-        <SailEvent tag={sail.event_tag} description={description} />
-        {!cancelled && (
-          <SailOccupancy sail={sail} crewing={crewing} confirmed={mine?.status === 'confirmed'} />
-        )}
-        {!cancelled && (
-          <div className="row between wrap sailing-ticket-footer">
-            <span className={open > 0 ? 'sailing-ticket-open' : 'sailing-ticket-full'}>
-              {open > 0 ? `${open} of ${sail.passenger_capacity} seats open` : `Full · ${sail.waitlist_count} waiting`}
-              {open > 0 && sail.guest_limit > 0 && <span className="muted"> · up to {sail.guest_limit} guest{sail.guest_limit === 1 ? '' : 's'}</span>}
-            </span>
-            <WeatherBadge startsAt={sail.starts_at} f={forecast} />
-          </div>
-        )}
-      </div>
-    </a>
-  );
-}
-
-function SailOccupancy({ sail, crewing, confirmed = false, onDark = false }: {
-  sail: Sail;
-  crewing: boolean;
-  confirmed?: boolean;
-  onDark?: boolean;
-}) {
-  const seats = [
-    ...Array.from({ length: sail.captain_count }, (_, index) => ({ kind: 'captain' as const, you: crewing && index === 0 })),
-    ...Array.from({ length: sail.confirmed_count }, (_, index) => ({ kind: 'passenger' as const, you: confirmed && index === 0 })),
-  ];
-  return (
-    <div className="sailing-occupancy">
-      <span className="sr-only">{sail.captain_count + sail.confirmed_count} of 12 seats occupied</span>
-      <div aria-hidden="true"><SeatStrip seats={seats} onDark={onDark} /></div>
-    </div>
+    </>
   );
 }

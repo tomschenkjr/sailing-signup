@@ -311,3 +311,23 @@
   .captain-user-list > li > p { grid-column: 1 / -1; }
   .captain-user-list .captain-actions { justify-content: end; }
 }
+
+/* #64 tiers (captains only) */
+.captain-tier {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem .5rem;
+  border: 1px solid var(--harbor);
+  border-radius: 999px;
+  color: var(--harbor);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.captain-tier-select {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: 15px;
+}
+.captain-tier-select select { min-height: 44px; width: auto; min-width: 4.5rem; }

@@ -315,22 +315,39 @@ server.registerTool('add_bring_item', {
 }, wrap(async ({ sail_id, item }) => { await rpc('add_bring_item', { p_sail: sail_id, p_label: item, p_claim: false }); return sailDetail(sail_id); }));
 
 server.registerTool('list_accounts', {
-  description: 'List member accounts, optionally only pending ones waiting for approval.',
+  description: 'List member accounts, optionally only pending ones waiting for approval. Passengers show their tier (1-3, captains only).',
   inputSchema: { status: z.enum(['pending', 'approved', 'rejected']).optional() },
-}, wrap(async ({ status }) => (await people())
+}, wrap(async ({ status }) => {
+  const [all, tiers] = await Promise.all([people(), admin.from('member_tiers').select('user_id, tier')]);
+  const tierOf = new Map((tiers.data ?? []).map((t) => [t.user_id as string, t.tier as number]));
+  return all
   .filter((p) => !status || p.status === status)
   .map((p) => ({
+    tier: p.role === 'passenger' ? tierOf.get(p.id) ?? null : undefined,
     id: p.id, name: p.full_name, email: p.email, previous_emails: p.previous_emails ?? [], phone: p.phone, role: p.role, status: p.status,
     emails: { new_sails: p.notify_new_sails, my_seat: p.notify_my_seat, chat: p.notify_chat, announcements: p.notify_announcements },
-  }))));
+  }));
+}));
+
+const tier = z.number().int().min(1).max(3);
 
 server.registerTool('set_account_status', {
-  description: 'Approve, decline or reset an account.',
-  inputSchema: { person, status: z.enum(['approved', 'rejected', 'pending']) },
-}, wrap(async ({ person: who, status }) => {
+  description: 'Approve, decline or reset an account. When approving a passenger, give their tier (1, 2 or 3; default 3).',
+  inputSchema: { person, status: z.enum(['approved', 'rejected', 'pending']), tier: tier.optional() },
+}, wrap(async ({ person: who, status, tier: t }) => {
   const p = await findPerson(who);
-  await rpc('set_account_status', { p_user: p.id, p_status: status });
-  return `${p.full_name || p.email} is now ${status}.`;
+  if (status === 'approved' && p.role === 'passenger' && t) await rpc('approve_member', { p_user: p.id, p_tier: t });
+  else await rpc('set_account_status', { p_user: p.id, p_status: status });
+  return `${p.full_name || p.email} is now ${status}${status === 'approved' && p.role === 'passenger' ? ` (tier ${t ?? 'unchanged, 3 if new'})` : ''}.`;
+}));
+
+server.registerTool('set_tier', {
+  description: 'Set a passenger’s tier: 1, 2 or 3. Tiers are visible to captains only.',
+  inputSchema: { person, tier },
+}, wrap(async ({ person: who, tier: t }) => {
+  const p = await findPerson(who);
+  await rpc('set_tier', { p_user: p.id, p_tier: t });
+  return `${p.full_name || p.email} is now tier ${t}.`;
 }));
 
 server.registerTool('set_role', {

@@ -35,6 +35,7 @@ export default function App() {
   let page;
   const [a, b, c] = route;
   if (!a) page = <SailList />;
+  else if (a === 'sails') page = <SailList view={b === 'calendar' ? 'calendar' : 'list'} month={b === 'calendar' ? c : undefined} />;
   else if (a === 'sail' && b && c === 'edit' && isCaptain) page = <SailForm sailId={b} />;
   else if (a === 'sail' && b) page = <SailDetail sailId={b} />;
   else if (a === 'new' && isCaptain) page = <SailForm />;
@@ -45,6 +46,6 @@ export default function App() {
   else if ((a === 'captains' || a === 'admin') && isCaptain) page = <Captains />;
   else page = <SailList />;
 
-  const activePath = !a || ['sail', 'new'].includes(a) ? '/' : a === 'admin' ? '/captains' : `/${a}`;
+  const activePath = !a || ['sail', 'sails', 'new'].includes(a) ? '/' : a === 'admin' ? '/captains' : `/${a}`;
   return <AppFrame activePath={activePath} isCaptain={isCaptain}>{page}</AppFrame>;
 }

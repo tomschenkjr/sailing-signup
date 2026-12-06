@@ -1,0 +1,110 @@
+/* #67: Sails header (title, filters, List / Calendar switch) and the month calendar. */
+.sails-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.sails-head h1 { flex: 1 1 auto; }
+.sails-switch { order: 1; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--line-soft); }
+.sails-switch button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 .75rem;
+  border-radius: 9px; background: transparent; color: var(--ink-2); font-weight: 600;
+}
+.sails-switch button[aria-pressed="true"] { background: var(--card); color: var(--navy); box-shadow: 0 1px 2px rgba(21, 50, 74, .15); }
+.sails-filters { order: 2; }
+.sails-add { order: 3; margin-left: auto; }
+.sails-subhead { font-size: 1.3rem; }
+
+.cal { display: grid; gap: 1.1rem; }
+.cal-main { display: grid; gap: .75rem; }
+.cal-monthbar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: .5rem; }
+.cal-nav {
+  width: 44px; height: 44px; padding: 0; border: 1px solid var(--sand); border-radius: 12px;
+  background: var(--card); color: var(--navy); font-size: 1.3rem; line-height: 1;
+}
+.cal-title { text-align: center; }
+.cal-title h2 { font-size: 1.4rem; }
+.cal-today { display: none; }
+
+.cal-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cal-grid th { padding: 4px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.cal-wd-long { display: none; }
+.cal-grid td { padding: 0; text-align: center; vertical-align: top; }
+.cal-day {
+  position: relative; width: 100%; min-width: 0; height: 54px; padding: 4px 0 0; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; color: inherit;
+}
+.cal-num {
+  width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 500;
+}
+.has-sails .cal-num { font-weight: 700; }
+.is-past .cal-num { color: var(--muted); font-weight: 500; }
+.is-today .cal-num { box-shadow: inset 0 0 0 2px var(--mustard); }
+.is-selected .cal-num { background: var(--navy); color: var(--card); box-shadow: none; }
+.is-today.is-selected .cal-num { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--mustard); }
+.cal-dots { display: flex; align-items: center; gap: 3px; height: 9px; font-size: 10px; line-height: 1; }
+.cal-dot { display: inline-block; width: 7px; height: 7px; border-radius: 4px; flex: none; }
+.cal-dot.is-you { background: var(--mustard); }
+.cal-dot.is-open { background: var(--navy); }
+.cal-dot.is-full, .cal-dot.is-past { box-shadow: inset 0 0 0 1.5px var(--navy); }
+.cal-star { color: var(--mustard-ink); }
+.cal-blocks { display: none; }
+
+.cal-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .9rem; color: var(--muted); font-size: 13px; }
+.cal-key li { display: flex; align-items: center; gap: 5px; }
+
+.cal-panel { display: grid; gap: .75rem; align-content: start; }
+.cal-day-head { font-size: 1.25rem; }
+.cal-panel .card.sailing-ticket { grid-template-columns: minmax(0, 1fr); }
+.cal-panel .sailing-ticket-date { display: none; }
+.sailing-ticket.is-cancelled h2 { text-decoration: line-through; color: var(--muted); }
+.cal-empty { display: grid; gap: .3rem; }
+.cal-empty a, .cal-coming a { text-decoration: underline; display: inline-block; padding-block: .35rem; }
+.cal-panel .cal-coming { display: none; }
+.cal-coming ul { list-style: none; margin: .25rem 0 0; padding: 0; }
+.cal-coming a { padding-block: .2rem; }
+
+@media (min-width: 1024px) {
+  .sailing-list.sails-calendar { max-width: 78rem; }
+  .sails-head h1 { flex: 0 0 auto; margin-right: 1rem; }
+  .sails-filters { order: 0; flex: 1 1 auto; }
+  .sails-switch { order: 1; }
+  .sails-add { order: 2; margin-left: 0; }
+
+  .cal { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 1.5rem; }
+  .cal > .error-note, .cal > [role="alert"] { grid-column: 1 / -1; }
+  .cal-main { grid-template-columns: auto 1fr; }
+  .cal-monthbar { grid-template-columns: 44px auto 44px auto; justify-content: start; gap: .75rem; }
+  .cal-title { text-align: left; min-width: 9.5rem; }
+  .cal-title h2 { font-size: 1.6rem; }
+  .cal-today { display: inline-flex; }
+  .cal-key { justify-content: flex-end; align-self: center; }
+  .cal-grid { grid-column: 1 / -1; order: 1; background: var(--card); border: 1px solid var(--sand); border-radius: 14px; border-style: hidden; box-shadow: 0 0 0 1px var(--sand); overflow: hidden; }
+  .cal-grid th { text-align: left; padding: .45rem .55rem; text-transform: uppercase; letter-spacing: .05em; background: #FBF8F1; border: 1px solid var(--sand); }
+  .cal-wd-short { display: none; }
+  .cal-wd-long { display: inline; }
+  .cal-grid td { position: relative; height: 108px; padding: 28px 6px 6px; text-align: left; border: 1px solid var(--sand); }
+  .cal-blank { background: #FBF8F1; }
+  .cal-day {
+    position: absolute; inset: 0; height: auto; border-radius: 0; padding: 4px 6px; align-items: flex-start;
+  }
+  .cal-day:hover { background: rgba(21, 50, 74, .04); }
+  .cal-day:focus-visible { outline-offset: -3px; }
+  .cal-num { width: auto; min-width: 1.9rem; height: 22px; padding: 0 .35rem; border-radius: 11px; font-size: 15px; justify-content: flex-start; }
+  .is-selected .cal-num, .is-today .cal-num { justify-content: center; }
+  .is-selected .cal-day { box-shadow: inset 0 0 0 2px var(--navy); }
+  .cal-dots { display: none; }
+  .cal-blocks { position: relative; z-index: 1; display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; pointer-events: none; }
+  .cal-block {
+    pointer-events: auto; display: grid; padding: .3rem .5rem; border-radius: 8px; font-size: 14px; line-height: 1.25;
+    background: var(--navy); color: var(--card); border: 1.5px solid var(--navy);
+  }
+  .cal-block span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-block.is-you { background: var(--mustard); border-color: var(--mustard); color: var(--navy); }
+  .cal-block.is-you .cal-star { color: var(--navy); }
+  .cal-block.is-full { background: var(--card); color: var(--navy); }
+  .cal-block.is-past { background: var(--line-soft); border-color: var(--line-soft); color: var(--muted); }
+  .cal-block.is-cancelled { background: var(--card); border: 1.5px dashed var(--sand); color: var(--muted); text-decoration: line-through; }
+  .cal-block .cal-star { color: var(--mustard); }
+  .cal-block.is-full .cal-star, .cal-block.is-past .cal-star { color: var(--mustard-ink); }
+  .cal-block:hover { filter: brightness(1.08); }
+  .cal-panel { padding-top: .35rem; }
+  .cal-panel .cal-coming { display: block; }
+}
