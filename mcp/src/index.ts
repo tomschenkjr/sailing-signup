@@ -110,6 +110,7 @@ async function sailDetail(sailId: string) {
     starts_at: s.starts_at, ends_at: s.ends_at, status: s.status, event_tag: s.event_tag,
     event_description: (events.data ?? []).find((e) => e.name === s.event_tag)?.description ?? null,
     location: s.location, details: s.details, bring_note: s.bring_note, guest_limit: s.guest_limit,
+    signups_close_at: s.locks_at, lock_hours_before: s.lock_hours_before,
     seats: { max_aboard: 12, captains: s.captain_count, held: s.held_seats, passenger_capacity: s.passenger_capacity,
       confirmed: s.confirmed_count, open: Math.max(0, s.passenger_capacity - s.confirmed_count), waitlist: s.waitlist_count },
     captains: (crew.data ?? []).map((r) => name(r.captain_id)),
@@ -197,6 +198,7 @@ server.registerTool('create_sail', {
     held_seats: z.number().int().min(0).max(12).default(1),
     captains: z.array(z.string()).optional().describe('Emails or names of captains aboard; omit for all captains'),
     guest_limit: z.number().int().min(0).max(10).optional().describe('Guests each passenger can bring; omit for the captains\' default'),
+    lock_hours_before: z.number().int().min(0).max(168).optional().describe('Hours before the start when passengers can no longer sign up (they can still drop out; captains can always add people); omit for the captains\' default (3)'),
   },
 }, wrap(async (a) => {
   const start = new Date(a.starts_at);
@@ -209,6 +211,7 @@ server.registerTool('create_sail', {
     p_held_seats: a.held_seats, p_captain_ids: captainIds, p_notify: a.notify, p_bring_items: a.bring_items ?? [],
     p_guest_limit: a.guest_limit ?? null, p_location: a.location ?? null,
   });
+  if (a.lock_hours_before !== undefined) await rpc('set_sail_lock_hours', { p_sail: id, p_hours: a.lock_hours_before });
   return sailDetail(id as string);
 }));
 
@@ -219,6 +222,7 @@ server.registerTool('update_sail', {
     event_tag: z.string().optional().describe('Empty string clears it'), details: z.string().optional(),
     location: z.string().max(300).optional().describe('Meeting spot. Empty string clears it'),
     guest_limit: z.number().int().min(0).max(10).optional(),
+    lock_hours_before: z.number().int().min(0).max(168).nullable().optional().describe('Hours before the start when sign-ups close for this sail. null returns it to the captains\' default; omit to leave it as is'),
   },
 }, wrap(async (a) => {
   const { data: s, error } = await admin.from('sails').select('*').eq('id', a.sail_id).single();
@@ -230,6 +234,7 @@ server.registerTool('update_sail', {
     p_event_tag: a.event_tag ?? s.event_tag, p_details: a.details ?? s.details, p_bring_note: s.bring_note,
     p_guest_limit: a.guest_limit ?? null, p_location: a.location ?? null,
   });
+  if (a.lock_hours_before !== undefined) await rpc('set_sail_lock_hours', { p_sail: a.sail_id, p_hours: a.lock_hours_before });
   return sailDetail(a.sail_id);
 }));
 

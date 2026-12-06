@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../lib/session';
 import { rpc, supabase } from '../lib/supabase';
 import { navigate } from '../lib/router';
-import { toLocalInput } from '../lib/format';
+import { LOCK_CHOICES, toLocalInput } from '../lib/format';
 import type { BringItem, EventType, Member, Sail } from '../lib/types';
 import { ChipInput, Section } from '../components';
 import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
@@ -31,6 +31,8 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   const [aboard, setAboard] = useState<Set<string>>(new Set());
   const [notify, setNotify] = useState(true);
   const [guestLimit, setGuestLimit] = useState(2);
+  const [savedLock, setSavedLock] = useState<number | null>(null);
+  const [lockHours, setLockHours] = useState<number | null>(null);   // #60: null follows the captains' default
   const [alertCount, setAlertCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         setLocation(s.location ?? '');
         setMapPin(s.meeting_latitude != null && s.meeting_longitude != null
           ? `${s.meeting_latitude}, ${s.meeting_longitude}` : '');
-        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit);
+        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit); setLockHours(s.lock_hours_before); setSavedLock(s.lock_hours_before);
       });
       supabase.from('bring_items').select('*').eq('sail_id', sailId).order('created_at').then(({ data }) => {
         const items = (data ?? []) as BringItem[];
@@ -103,6 +105,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const added = chips.filter((c) => !existingItems.some((i) => i.label === c));
         for (const i of removed) await rpc('delete_bring_item', { p_item: i.id });
         for (const label of added) await rpc('add_bring_item', { p_sail: sailId, p_label: label, p_claim: false });
+        if (lockHours !== savedLock) await rpc('set_sail_lock_hours', { p_sail: sailId, p_hours: lockHours });
         navigate(`/sail/${sailId}`);
       } else {
         const id = await rpc<string>('create_sail_with_meeting_spot', {
@@ -111,6 +114,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
           p_event_tag: tag || null, p_details: details || null, p_bring_note: null,
           p_held_seats: held, p_captain_ids: [...aboard], p_notify: notify, p_bring_items: chips, p_guest_limit: guestLimit,
         });
+        if (lockHours !== null) await rpc('set_sail_lock_hours', { p_sail: id, p_hours: lockHours });
         navigate(`/sail/${id}`);
       }
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
@@ -211,6 +215,15 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         )}
         <SeatStepper label="Guests per passenger" hint="Guests take passenger seats. If a party doesn’t fit, the rest go on the waitlist."
           value={guestLimit} max={5} onChange={setGuestLimit} />
+        <FormField label="Close sign-ups" hint="After this, only captains add people. Passengers can still drop out.">
+          {(control) => (
+            <select {...control} value={lockHours ?? ''} onChange={(e) => setLockHours(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">Captains’ default</option>
+              {lockHours !== null && !LOCK_CHOICES.includes(lockHours) && <option value={lockHours}>{lockHours} hours before</option>}
+              {LOCK_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'At the start' : `${n} hour${n === 1 ? '' : 's'} before`}</option>)}
+            </select>
+          )}
+        </FormField>
       </Section>
 
       {!editing && (

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { displayName, fmtDay, fmtRange } from '../lib/format';
+import { displayName, fmtDay, fmtRange, fmtStamp, signupsClosed } from '../lib/format';
 import type {
   Announcement, BringItem, EventType, Forecast, GuestDetail, Member, MemberTier, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
 } from '../lib/types';
@@ -89,6 +89,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const onRoster = captaining || Boolean(mine);
   const cancelled = s.status === 'cancelled';
   const past = new Date(s.ends_at) < new Date();
+  const locked = !isCaptain && signupsClosed(s.locks_at);   // #60
   const open = Math.max(0, s.passenger_capacity - s.confirmed_count);
   const availableToJoin = waitlist.length ? 0 : open;
   const groupSize = drafts.length + 1;
@@ -184,6 +185,11 @@ export default function SailDetail({ sailId }: { sailId: string }) {
               </div>
               <Button variant="secondary" disabled={busy} onClick={() => act(() => rpc('leave_sail', { p_sail: s.id }))}>Leave waitlist</Button>
             </>
+          ) : locked ? (
+            <div>
+              <h2>Sign-ups are closed.</h2>
+              <p className="m0 small">Sign-ups closed {fmtStamp(s.locks_at)}. Ask a captain if you’d like to come along.</p>
+            </div>
           ) : !joining ? (
             <>
               <h2>{open > 0 ? `${open} seat${open === 1 ? '' : 's'} open` : `Full · ${waitlist.length} on the waitlist`}</h2>
@@ -287,7 +293,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
             ))}
             {myGuests.length === 0 && <li className="muted small">You haven’t added anyone.</li>}
           </ul>
-          {myGuests.length < s.guest_limit && (
+          {locked && <p className="muted small m0">Sign-ups are closed. Ask a captain to add a guest.</p>}
+          {!locked && myGuests.length < s.guest_limit && (
             <AddGuest busy={busy} onAdd={(n, notes) => act(() => rpc('add_guest', { p_sail: s.id, p_name: n, p_notes: notes || null }))} />
           )}
         </Section>

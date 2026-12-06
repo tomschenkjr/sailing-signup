@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { displayName, fmtStamp } from '../lib/format';
+import { LOCK_CHOICES, displayName, fmtStamp } from '../lib/format';
 import type { EventType, MemberTier, PreferenceOption, Profile } from '../lib/types';
 import { EditableList, ErrorNote, Section, useLoader } from '../components';
 import { Button, FormField } from '../ui/controls';
@@ -19,7 +19,7 @@ export default function Captains() {
       supabase.from('profiles').select('*').order('created_at'),
       supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
       supabase.from('preference_options').select('id, label').order('label'),
-      supabase.from('settings').select('default_guest_limit').maybeSingle(),
+      supabase.from('settings').select('default_guest_limit, default_lock_hours').maybeSingle(),
       supabase.from('member_tiers').select('user_id, tier'),   // #64: captains only
     ]);
     if (people.error) throw people.error;
@@ -28,14 +28,16 @@ export default function Captains() {
       events: (events.data ?? []) as EventType[],
       prefs: (prefs.data ?? []) as PreferenceOption[],
       guestLimit: (settings.data?.default_guest_limit as number | undefined) ?? 2,
+      lockHours: (settings.data?.default_lock_hours as number | undefined) ?? 3,
       tiers: new Map(((tiers.data ?? []) as MemberTier[]).map((t) => [t.user_id, t.tier])),
     };
   }, []);
 
   const [guestLimit, setGuestLimit] = useState(2);
+  const [lockHours, setLockHours] = useState(3);
   // #64: the tier each waiting person will get when approved (3 unless a captain picks another).
   const [approveTier, setApproveTier] = useState<Record<string, Tier>>({});
-  useEffect(() => { if (data) setGuestLimit(data.guestLimit); }, [data]);
+  useEffect(() => { if (data) { setGuestLimit(data.guestLimit); setLockHours(data.lockHours); } }, [data]);
 
   const people = data?.people ?? [];
   const pending = people.filter((p) => p.status === 'pending');
@@ -133,6 +135,17 @@ export default function Captains() {
             )}
           </FormField>
           <Button type="submit" variant="secondary" disabled={busy || guestLimit === data?.guestLimit}>Save default</Button>
+        </form>
+        <form className="captain-actions" onSubmit={(e) => { e.preventDefault(); act(() => rpc('set_default_lock_hours', { p_hours: lockHours })); }}>
+          <FormField label="Close sign-ups" hint="Before the start, passengers can no longer sign up or add guests, but can still drop out. Captains can always add people. You can change this on each sail.">
+            {(control) => (
+              <select {...control} value={lockHours} onChange={(e) => setLockHours(Number(e.target.value))}>
+                {!LOCK_CHOICES.includes(lockHours) && <option value={lockHours}>{lockHours} hours before</option>}
+                {LOCK_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'At the start' : `${n} hour${n === 1 ? '' : 's'} before`}</option>)}
+              </select>
+            )}
+          </FormField>
+          <Button type="submit" variant="secondary" disabled={busy || lockHours === data?.lockHours}>Save default</Button>
         </form>
       </Section>
 
