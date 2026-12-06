@@ -113,6 +113,7 @@ jobs:
             --max-turns 60
 
       - name: Hand back to the builder
+        id: verdict
         if: steps.pr.outputs.review == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,4 +135,31 @@ jobs:
           if [ "$verdict" = qa:changes-requested ] && [[ ",$LABELS," == *",agent,"* ]]; then
             gh workflow run agent-build.yml --repo "$REPO" -f mode=fix -f pr="$PR"
             echo "Handed back to the builder (fix mode)." >> "$GITHUB_STEP_SUMMARY"
+            echo "handed_back=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # "Your turn" signal: a review request notifies the approvers (GitHub mobile push,
+      # github.com/pulls/review-requested). Sent whenever the PR isn't going back to the builder,
+      # including when QA itself failed, so a PR never sits unnoticed.
+      - name: Ask approvers to review
+        if: always() && steps.pr.outputs.review == 'true' && steps.verdict.outputs.handed_back != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.number }}
+          APPROVERS: ${{ vars.AGENT_APPROVERS || 'tomschenkjr' }}
+          QA_OUTCOME: ${{ steps.verdict.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          author=$(gh api "repos/$REPO/pulls/$PR" --jq .user.login)
+          args=()
+          for a in ${APPROVERS//,/ }; do [ "$a" != "$author" ] && args+=(-f "reviewers[]=$a"); done
+          if [ ${#args[@]} -gt 0 ]; then
+            gh api -X POST "repos/$REPO/pulls/$PR/requested_reviewers" "${args[@]}" >/dev/null \
+              && echo "Requested review from: ${APPROVERS}" >> "$GITHUB_STEP_SUMMARY" \
+              || echo "::warning::Couldn't request a review on #$PR"
+          fi
+          if [ "$QA_OUTCOME" != success ]; then
+            mention=$(for a in ${APPROVERS//,/ }; do printf '@%s ' "$a"; done)
+            gh api "repos/$REPO/issues/$PR/comments" -f body="<!-- agent:qa-failed --> ${mention}QA didn't finish reviewing this PR, so it's over to you. Run: $RUN_URL" >/dev/null
           fi
