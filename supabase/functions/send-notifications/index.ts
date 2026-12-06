@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   if (!apiKey) return missingKeyResponse();
 
   const { data: batch, error } = await db.from('notifications')
-    .select('id, kind, subject, body, profiles!inner(email)')
+    .select('id, kind, subject, body, sail_id, reply_to, profiles!inner(email)')
     .is('sent_at', null)
     .is('error', null)
     .order('created_at')
@@ -31,7 +31,10 @@ Deno.serve(async (req) => {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to, subject: n.subject, text, html }),
+      body: JSON.stringify({
+        from, to, subject: n.subject, text, html,
+        ...(n.reply_to?.length ? { reply_to: n.reply_to } : {}),
+      }),
     });
     if (r.ok) {
       await db.from('notifications').update({ sent_at: new Date().toISOString() }).eq('id', n.id);

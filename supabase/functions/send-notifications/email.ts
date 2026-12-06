@@ -10,6 +10,7 @@ interface Notification {
   kind: string;
   subject: string;
   body: string;
+  sail_id?: string | null;
 }
 
 function escapeHtml(value: string): string {
@@ -21,8 +22,17 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-export function renderNotificationEmail({ kind, subject, body }: Notification, appUrl: string) {
-  const text = `${body}\n\n${appUrl ? `Open the app: ${appUrl}\n` : ''}\nYou can turn off emails on your Profile page.`;
+// Link to the sail when the message is about one, else to the app home page.
+export function linkFor(appUrl: string, sailId?: string | null): string {
+  const u = URL.parse(appUrl);
+  if (!sailId || !u || (u.protocol !== 'https:' && u.protocol !== 'http:')) return appUrl;
+  u.hash = `/sail/${encodeURIComponent(sailId)}`;
+  return u.href;
+}
+
+export function renderNotificationEmail({ kind, subject, body, sail_id }: Notification, appUrl: string) {
+  const link = linkFor(appUrl, sail_id);
+  const text = `${body}\n\n${link ? `${sail_id ? 'Open the sail' : 'Open the app'}: ${link}\n` : ''}\nYou can turn off emails on your Profile page.`;
   const title = escapeHtml(subject);
   const message = escapeHtml(body).replace(/\r\n|\r|\n/g, '<br>');
   const footer = footerByKind.get(kind) ?? 'This is an update from Sailing signup.';
@@ -38,7 +48,7 @@ export function renderNotificationEmail({ kind, subject, body }: Notification, a
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td bgcolor="#E9A71A" style="border-radius:10px;mso-padding-alt:12px 18px;">
-                  <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:12px 18px;color:#15324A;font-size:16px;font-weight:600;line-height:20px;text-decoration:none;mso-padding-alt:0;">Open the app</a>
+                  <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 18px;color:#15324A;font-size:16px;font-weight:600;line-height:20px;text-decoration:none;mso-padding-alt:0;">${sail_id ? 'Open the sail' : 'Open the app'}</a>
                 </td>
               </tr>
             </table>
