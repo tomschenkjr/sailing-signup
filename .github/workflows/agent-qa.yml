@@ -96,6 +96,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         with:
+          # Quality runs on the builder's pushes are started by the Claude GitHub App (claude[bot]); allow only that bot.
+          allowed_bots: "claude"
           github_token: ${{ github.token }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

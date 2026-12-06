@@ -28,19 +28,30 @@ permissions:
   pull-requests: write
   issues: write
   id-token: write
-  actions: read
+  actions: write            # the merge path dispatches a fresh run
 
 concurrency:
   group: agent-builder
   cancel-in-progress: false
 
 jobs:
+  # A run started by a merged PR carries the PR's context, where claude-code-action blocks commands
+  # (restrict_untrusted_prs). So the merge path only dispatches a clean run and exits.
+  redispatch:
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged &&
+      contains(github.event.pull_request.labels.*.name, 'agent')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run agent-build.yml --repo "$REPO" -f mode=next
+
   pick:
     if: >-
       github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode != 'fix') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.merged &&
-       contains(github.event.pull_request.labels.*.name, 'agent')) ||
       (github.event_name == 'issues' && github.event.label.name == 'approved' &&
        contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login)))
     runs-on: ubuntu-latest
@@ -76,9 +87,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: Record the start time
+        id: started
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build issue #${{ needs.pick.outputs.issue }}
         uses: anthropics/claude-code-action@v1
         with:
+          # Runs dispatched by a merge or by QA are started by github-actions[bot]; the action refuses bot-started runs by default.
+          allowed_bots: "github-actions"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
@@ -91,13 +108,39 @@ jobs:
             --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep"
             --max-turns 200
 
+      - name: Check the run produced something
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ needs.pick.outputs.issue }}
+          SINCE: ${{ steps.started.outputs.at }}
+        run: |
+          prs=$(gh pr list --repo "$REPO" --state open --json headRefName,createdAt \
+            --jq "[.[] | select((.headRefName | startswith(\"agent/$ISSUE-\")) and .createdAt >= \"$SINCE\")] | length")
+          comments=$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&since=$SINCE" \
+            --jq '[.[] | select((.user.login == "claude[bot]" or .user.login == "github-actions[bot]") and (.body | contains("agent:builder") | not) and (.body | contains("agent:planner") | not))] | length')
+          if [ "$prs" = 0 ] && [ "$comments" = 0 ]; then
+            echo "::error::The builder opened no PR and posted no comment on #$ISSUE."
+            exit 1
+          fi
+
       - name: Report a failed run on the issue
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.pick.outputs.issue }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue comment ${{ needs.pick.outputs.issue }} --repo ${{ github.repository }} --body \
-            "<!-- agent:builder --> The builder run failed before opening a PR: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The issue keeps \`in progress\`, so nothing else starts until someone checks it. Remove the label to retry."
+          why=""
+          out="$RUNNER_TEMP/claude-execution-output.json"
+          if [ -f "$out" ]; then
+            denials=$(jq -r '[.. | objects | .permission_denials_count? // empty] | max // 0' "$out" 2>/dev/null || echo 0)
+            [ "${denials:-0}" -gt 0 ] && why="$why The agent hit $denials permission denial(s)."
+            jq -e '[.. | objects | select(.subtype? == "error_max_turns")] | length > 0' "$out" >/dev/null 2>&1 \
+              && why="$why The agent hit its turn limit."
+          fi
+          gh issue comment "$ISSUE" --repo "${{ github.repository }}" --body \
+            "<!-- agent:builder --> The builder run ended without a PR or a question.$why Run: $RUN_URL. The issue keeps \`in progress\`; the next pick retries it once, then marks it \`builder-stuck\`."
 
   fix:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'fix'
@@ -132,6 +175,8 @@ jobs:
       - name: Address QA findings on PR #${{ inputs.pr }}
         uses: anthropics/claude-code-action@v1
         with:
+          # Runs dispatched by a merge or by QA are started by github-actions[bot]; the action refuses bot-started runs by default.
+          allowed_bots: "github-actions"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
