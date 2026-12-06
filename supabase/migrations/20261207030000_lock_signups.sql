@@ -133,6 +133,8 @@ begin
   return v_id;
 end $$;
 
+revoke execute on function public._lock_at(public.sails) from public, anon;
+grant execute on function public._lock_at(public.sails) to authenticated, service_role;
 revoke all on function public.set_default_lock_hours(int), public.set_sail_lock_hours(uuid, int)
   from public, anon, authenticated;
 grant execute on function public.set_default_lock_hours(int), public.set_sail_lock_hours(uuid, int)

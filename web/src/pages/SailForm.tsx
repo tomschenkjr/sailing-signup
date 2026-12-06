@@ -31,6 +31,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   const [aboard, setAboard] = useState<Set<string>>(new Set());
   const [notify, setNotify] = useState(true);
   const [guestLimit, setGuestLimit] = useState(2);
+  const [savedLock, setSavedLock] = useState<number | null>(null);
   const [lockHours, setLockHours] = useState<number | null>(null);   // #60: null follows the captains' default
   const [alertCount, setAlertCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         setLocation(s.location ?? '');
         setMapPin(s.meeting_latitude != null && s.meeting_longitude != null
           ? `${s.meeting_latitude}, ${s.meeting_longitude}` : '');
-        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit); setLockHours(s.lock_hours_before);
+        setTag(s.event_tag ?? ''); setDetails(s.details ?? ''); setBringNote(s.bring_note); setGuestLimit(s.guest_limit); setLockHours(s.lock_hours_before); setSavedLock(s.lock_hours_before);
       });
       supabase.from('bring_items').select('*').eq('sail_id', sailId).order('created_at').then(({ data }) => {
         const items = (data ?? []) as BringItem[];
@@ -104,7 +105,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         const added = chips.filter((c) => !existingItems.some((i) => i.label === c));
         for (const i of removed) await rpc('delete_bring_item', { p_item: i.id });
         for (const label of added) await rpc('add_bring_item', { p_sail: sailId, p_label: label, p_claim: false });
-        await rpc('set_sail_lock_hours', { p_sail: sailId, p_hours: lockHours });
+        if (lockHours !== savedLock) await rpc('set_sail_lock_hours', { p_sail: sailId, p_hours: lockHours });
         navigate(`/sail/${sailId}`);
       } else {
         const id = await rpc<string>('create_sail_with_meeting_spot', {
@@ -214,14 +215,15 @@ export default function SailForm({ sailId }: { sailId?: string }) {
         )}
         <SeatStepper label="Guests per passenger" hint="Guests take passenger seats. If a party doesn’t fit, the rest go on the waitlist."
           value={guestLimit} max={5} onChange={setGuestLimit} />
-        <label>Close sign-ups
-          <select value={lockHours ?? ''} onChange={(e) => setLockHours(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">Captains’ default</option>
-            {lockHours !== null && !LOCK_CHOICES.includes(lockHours) && <option value={lockHours}>{lockHours} hours before</option>}
-            {LOCK_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'At the start' : `${n} hour${n === 1 ? '' : 's'} before`}</option>)}
-          </select>
-          <span className="muted small">After this, only captains add people. Passengers can still drop out.</span>
-        </label>
+        <FormField label="Close sign-ups" hint="After this, only captains add people. Passengers can still drop out.">
+          {(control) => (
+            <select {...control} value={lockHours ?? ''} onChange={(e) => setLockHours(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">Captains’ default</option>
+              {lockHours !== null && !LOCK_CHOICES.includes(lockHours) && <option value={lockHours}>{lockHours} hours before</option>}
+              {LOCK_CHOICES.map((n) => <option key={n} value={n}>{n === 0 ? 'At the start' : `${n} hour${n === 1 ? '' : 's'} before`}</option>)}
+            </select>
+          )}
+        </FormField>
       </Section>
 
       {!editing && (

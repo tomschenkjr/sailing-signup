@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { displayName, fmtDay, fmtRange, signupsClosed } from '../lib/format';
+import { displayName, fmtDay, fmtRange, fmtStamp, signupsClosed } from '../lib/format';
 import type {
   Announcement, BringItem, EventType, Forecast, GuestDetail, Member, MemberTier, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
 } from '../lib/types';
@@ -188,7 +188,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           ) : locked ? (
             <div>
               <h2>Sign-ups are closed.</h2>
-              <p className="m0 small">Sign-ups closed {fmtDay(s.locks_at)}. Ask a captain if you’d like to come along.</p>
+              <p className="m0 small">Sign-ups closed {fmtStamp(s.locks_at)}. Ask a captain if you’d like to come along.</p>
             </div>
           ) : !joining ? (
             <>
