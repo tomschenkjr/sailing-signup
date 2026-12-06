@@ -110,7 +110,8 @@ When the numbers settle, we can turn patch coverage into a required check.
 2. **Install the Claude GitHub App** on this repo (github.com/apps/claude). The builder pushes and opens PRs as the app, which is what makes CI run on them. PRs made with the default workflow token don't trigger other workflows.
 3. **Settings → Actions → General → Workflow permissions:** allow GitHub Actions to create pull requests.
 4. **Optional:** set the repo variable `AGENT_APPROVERS` if anyone besides `tomschenkjr` should approve.
-5. **Code scanning:** CodeQL needs no setup on a public repo; if Settings → Code security shows "default setup" on, turn it off so the workflow's results aren't duplicated.
-6. **Labels** above must exist (they do once this PR's setup has run; recreate them if renamed).
+5. **Dependency graph:** turn it on in Settings → Code security (free for public repos). Dependency review fails until it's on.
+6. **Code scanning:** CodeQL needs no setup on a public repo; if Settings → Code security shows "default setup" on, turn it off so the workflow's results aren't duplicated.
+7. **Labels** above must exist (they do once this PR's setup has run; recreate them if renamed).
 
 Cost: standard GitHub-hosted runners are free for public repositories, so the only cost is Claude usage.
