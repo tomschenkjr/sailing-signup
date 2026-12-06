@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Picks the next issue for the builder agent, deterministically, so no model time is spent deciding.
 #
-#   1. Wait if an agent PR is open, or an issue is already `in progress`.
+#   1. Wait if an agent PR is open. An issue still `in progress` with no open PR means the last
+#      builder run ended without one (runs are serialised, so none is active now): retry it once
+#      (`<!-- agent:builder retry=1 -->`), then label it `builder-stuck`, tell Tom and move on.
 #   2. Take the lowest open version milestone (vMAJOR.MINOR.PATCH…) that still has open issues.
 #   3. Wait if any of its issues aren't planned yet or need more info (it builds milestones in order).
 #   4. Pick the lowest-numbered planned issue whose `agent:depends-on` issues are all closed and that
 #      an approver has approved (see trust.sh buildable). Otherwise wait for approval.
 #
 # Writes action=build|wait|idle, issue, milestone and reason to $GITHUB_OUTPUT (or stdout).
-# Needs: gh (authenticated), jq. Env: REPO (owner/name). DRY_RUN=1 skips labelling.
+# Needs: gh (authenticated), jq. Env: REPO (owner/name). DRY_RUN=1 skips labels and comments.
+# APPROVERS (default tomschenkjr, from AGENT_APPROVERS) are @-mentioned when an issue gets stuck.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${REPO:?set REPO=owner/name}"
@@ -19,9 +22,35 @@ open_pr=$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
   --jq '[.[] | select(any(.labels[]; .name == "agent"))][0].number // empty')
 [ -n "$open_pr" ] && emit wait "" "" "Agent PR #$open_pr is waiting for review."
 
-busy=$(gh api "repos/$REPO/issues?state=open&labels=in%20progress&per_page=100" \
-  --jq '[.[] | select(.pull_request | not)][0].number // empty')
-[ -n "$busy" ] && emit wait "$busy" "" "Issue #$busy is in progress with no open agent PR. A person should check it and remove the label to retry."
+RUN_URL="${GITHUB_SERVER_URL:-https://github.com}/$REPO/actions/runs/${GITHUB_RUN_ID:-0}"
+MENTION=$(tr ',' '\n' <<<"${AGENT_APPROVERS:-tomschenkjr}" | sed '/^$/d; s/^/@/' | paste -sd' ' -)
+
+busy_list=$(gh api "repos/$REPO/issues?state=open&labels=in%20progress&per_page=100" \
+  --jq '[.[] | select(.pull_request | not)] | sort_by(.number) | .[] | "\(.number)\t\(.milestone.title // "")"')
+while IFS=$'\t' read -r busy busy_ms; do
+  [ -z "$busy" ] && continue
+  # Retry marker posted by a bot since the last time this issue was marked stuck.
+  retried=$(gh api "repos/$REPO/issues/$busy/comments?per_page=100" --jq '
+    [ .[] | select(.user.login == "github-actions[bot]" or .user.login == "claude[bot]") ] as $c
+    | ([ $c | to_entries[] | select(.value.body | contains("<!-- agent:builder stuck -->")) | .key ] | last // -1) as $s
+    | [ $c | to_entries[] | select(.key > $s and (.value.body | contains("<!-- agent:builder retry=1 -->"))) ] | length')
+  if [ "${retried:-0}" = 0 ]; then
+    [ "${DRY_RUN:-0}" = 1 ] || gh issue comment "$busy" --repo "$REPO" --body \
+      "<!-- agent:builder retry=1 -->
+The previous builder run ended without opening a PR or asking a question. This run ($RUN_URL) retries the issue once."
+    emit build "$busy" "$busy_ms" "Retrying #$busy: it was in progress with no open agent PR."
+  fi
+  echo "→ #$busy is still stuck after a retry: marking builder-stuck." >&2
+  if [ "${DRY_RUN:-0}" != 1 ]; then
+    gh api -X DELETE "repos/$REPO/issues/$busy/labels/in%20progress" >/dev/null || true
+    gh label create builder-stuck --repo "$REPO" --color B60205 \
+      --description "Builder retried and produced no PR; a person must look" >/dev/null 2>&1 || true
+    gh api -X POST "repos/$REPO/issues/$busy/labels" -f 'labels[]=builder-stuck' >/dev/null
+    gh issue comment "$busy" --repo "$REPO" --body \
+      "<!-- agent:builder stuck -->
+$MENTION: the builder retried this issue and still ended without a PR. I removed \`in progress\` and added \`builder-stuck\`, so the queue moves on without it. Check the run logs (latest: $RUN_URL), fix the cause, then remove \`builder-stuck\` to let the builder try again."
+  fi
+done <<<"$busy_list"
 
 # Open version milestones with open issues, lowest version first.
 milestones=$(gh api "repos/$REPO/milestones?state=open&per_page=100" --jq '
@@ -35,7 +64,7 @@ while IFS=$'\t' read -r num title; do
   issues=$(gh api "repos/$REPO/issues?state=open&milestone=$num&per_page=100" --jq '
     [ .[] | select(.pull_request | not)
           | {number, labels: [.labels[].name]}
-          | select(.labels | index("no-agent") | not) ]')
+          | select((.labels | index("no-agent") | not) and (.labels | index("builder-stuck") | not)) ]')
   [ "$(jq length <<<"$issues")" = 0 ] && continue   # only human-owned work left: move on
 
   unready=$(jq -r '[ .[] | select((.labels | index("planned") | not) or (.labels | index("more info needed"))) | "#\(.number)" ] | join(", ")' <<<"$issues")
