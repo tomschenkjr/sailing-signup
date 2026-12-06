@@ -16,13 +16,15 @@ Use Node 22 to match CI. For local web development, copy `web/.env.example` to `
 From the repository root, start the dev server with `(cd web && npm ci && npm run dev)`. Run these checks from the repository root as well.
 
 ```sh
-(cd web && npm ci && npm run build)
+(cd web && npm ci && npm run build && npm test)
 (cd tests/db && npm ci && npm test)
 node tests/weather/verdict.test.mjs
 node tests/music/providers.test.mjs
 node --test tests/notifications/email.test.mjs
 (cd mcp && npm ci && npm run build)
 ```
+
+Put web unit tests next to the code as `web/src/**/<name>.test.ts` (Vitest). The [Quality workflow](.github/workflows/quality.yml) reports coverage and patch coverage on every PR; new logic should be covered by a test. See [docs/agents.md](docs/agents.md#quality-tools).
 
 The [web workflow](.github/workflows/deploy.yml) runs the builds and checks on PRs and publishes from `main`. The [Supabase workflow](.github/workflows/supabase.yml) applies migrations and deploys functions separately. Account for both deployment orders when changing a web-to-backend contract. Record any required sequence and dashboard work in the PR.
 

@@ -1,0 +1,89 @@
+# Quality report: coverage from free tools, for people and for the QA and test agents.
+# Report only (never fails a PR). The QA agent reads the uploaded `quality-report` artifact.
+# Tools: Vitest + V8 (web), c8 (edge functions, MCP), tests/db/rpc-coverage.mjs (database RPCs).
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write   # sticky coverage comment on same-repo PRs
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # merge base, for patch coverage
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Web unit tests with coverage (Vitest)
+        working-directory: web
+        run: npm ci && npx vitest run --coverage
+
+      - name: Edge function and MCP coverage (c8)
+        run: |
+          (cd mcp && npm ci)
+          C8="npx --yes c8@10.1.3 --temp-directory .c8 --clean=false --reporter=none"
+          $C8 node tests/weather/verdict.test.mjs
+          $C8 node tests/music/providers.test.mjs
+          $C8 node --test tests/notifications/email.test.mjs
+          for t in $(ls tests/*/*.test.mjs 2>/dev/null | grep -v -e weather/verdict -e music/providers -e notifications/email); do
+            $C8 node --test "$t"
+          done
+          npx --yes c8@10.1.3 report --temp-directory .c8 --report-dir coverage/node \
+            --reporter=lcovonly --reporter=json-summary \
+            --all --src supabase/functions --src mcp/src --extension .ts \
+            --include 'supabase/functions/**' --include 'mcp/src/**'
+
+      - name: Database RPCs called by tests
+        run: node tests/db/rpc-coverage.mjs --json rpc-coverage.json
+
+      - name: Build the report
+        run: |
+          node tools/quality/report.mjs \
+            --lcov web/coverage/lcov.info:web --lcov coverage/node/lcov.info \
+            --rpc rpc-coverage.json \
+            ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }} \
+            --out quality-report
+          cat quality-report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ github.event.pull_request.number || '' }}" > pr-number.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quality-report
+          path: |
+            quality-report.json
+            quality-report.md
+            pr-number.txt
+            web/coverage/lcov.info
+            coverage/node/lcov.info
+          retention-days: 30
+
+      - name: Comment on the PR (same-repo PRs only)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- quality-report -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -F body=@quality-report.md >/dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$PR/comments" -F body=@quality-report.md >/dev/null
+          fi

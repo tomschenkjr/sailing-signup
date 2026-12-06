@@ -1,6 +1,7 @@
 # Builder agent: takes the next planned issue from the lowest open version milestone and opens a PR.
 # Only issues an approver has labelled `approved` (after reading the plan), one at a time; it waits
 # for Tom to merge each PR before starting the next one.
+# Fix mode (dispatched by the QA agent, or by hand): address the QA findings on an open `agent` PR.
 # Instructions: .github/agents/builder.md. Picker: .github/agents/next-work.sh. Setup: docs/agents.md.
 name: Agent - build next issue
 
@@ -12,6 +13,15 @@ on:
   schedule:
     - cron: "41 */3 * * *"    # and check every 3 hours
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "next = build the next issue; fix = address QA findings on an agent PR"
+        type: choice
+        options: [next, fix]
+        default: next
+      pr:
+        description: "PR number (fix mode only)"
+        required: false
 
 permissions:
   contents: write
@@ -27,7 +37,8 @@ concurrency:
 jobs:
   pick:
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode != 'fix') ||
       (github.event_name == 'pull_request' && github.event.pull_request.merged &&
        contains(github.event.pull_request.labels.*.name, 'agent')) ||
       (github.event_name == 'issues' && github.event.label.name == 'approved' &&
@@ -87,3 +98,55 @@ jobs:
         run: |
           gh issue comment ${{ needs.pick.outputs.issue }} --repo ${{ github.repository }} --body \
             "<!-- agent:builder --> The builder run failed before opening a PR: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The issue keeps \`in progress\`, so nothing else starts until someone checks it. Remove the label to retry."
+
+  fix:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the PR can be handed back
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::pr must be a number"; exit 1; }
+          read -r state cross labels branch < <(gh pr view "$PR" --repo "$REPO" \
+            --json state,isCrossRepository,labels,headRefName \
+            --jq '[.state, .isCrossRepository, ([.labels[].name] | join(",")), .headRefName] | @tsv')
+          # Only open builder PRs from this repo, on the builder's own branch pattern.
+          [ "$state" = OPEN ] && [ "$cross" = false ] && [[ ",$labels," == *",agent,"* ]] && [[ "$branch" == agent/* ]] \
+            || { echo "::error::#$PR is not an open agent PR from this repository"; exit 1; }
+          [[ ",$labels," != *",qa:needs-tom,"* ]] || { echo "::error::#$PR is waiting for Tom"; exit 1; }
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.branch }}
+          fetch-depth: 0
+          persist-credentials: false   # pushes use the Claude GitHub App, so CI and QA run again
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Address QA findings on PR #${{ inputs.pr }}
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Follow the "Fix mode" section of .github/agents/builder.md exactly.
+            Repository: ${{ github.repository }}
+            Pull request: #${{ inputs.pr }} (branch ${{ steps.pr.outputs.branch }})
+            Approvers: ${{ vars.AGENT_APPROVERS || 'tomschenkjr' }}
+          claude_args: >-
+            --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep"
+            --max-turns 120
+
+      - name: Report a failed run on the PR
+        if: failure() && steps.pr.outputs.branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ inputs.pr }} --repo ${{ github.repository }} --body \
+            "<!-- agent:builder --> The fix run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Tom, please take a look."
