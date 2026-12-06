@@ -140,6 +140,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           {cancelled && <StatusBadge tone="warn">Cancelled</StatusBadge>}
         </div>
         <p className="muted"><time dateTime={s.starts_at}>{fmtRange(s.starts_at, s.ends_at)}</time></p>
+        {s.location && <p className="muted m0">{s.location}</p>}
         {s.event_tag && <p className="sailing-event m0">
           <strong>{s.event_tag}{data.event?.description ? ':' : ''}</strong>{data.event?.description && ` ${data.event?.description}`}
         </p>}

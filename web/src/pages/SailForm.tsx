@@ -9,6 +9,8 @@ import { Button, FormField, ToggleChip, ToggleSwitch } from '../ui/controls';
 import { SeatStrip } from '../ui/seating';
 import '../styles/captain.css';
 
+const DEFAULT_LOCATION = 'Burnham Harbor, 500 E Waldron Dr';
+
 export default function SailForm({ sailId }: { sailId?: string }) {
   const editing = Boolean(sailId);
   const { profile } = useSession();
@@ -36,6 +38,10 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   useEffect(() => {
     supabase.from('event_types').select('id, name, description').order('name').then(({ data }) => setEvents((data ?? []) as EventType[]));
     if (!editing) {
+      // #22: start from the captain's last meeting spot, else the home harbor.
+      supabase.from('sails').select('location').eq('created_by', profile?.id ?? '').not('location', 'is', null)
+        .order('created_at', { ascending: false }).limit(1).maybeSingle()
+        .then(({ data }) => setLocation((prev) => prev || (data?.location as string | undefined) || DEFAULT_LOCATION));
       supabase.from('settings').select('default_guest_limit').maybeSingle()
         .then(({ data }) => { if (data) setGuestLimit(data.default_guest_limit as number); });
       // #21: who will get the new-sail email (captains can read all profiles)

@@ -109,7 +109,7 @@ async function sailDetail(sailId: string) {
     id: s.id, title: s.title, when: `${when(s.starts_at)} – ${when(s.ends_at)}`,
     starts_at: s.starts_at, ends_at: s.ends_at, status: s.status, event_tag: s.event_tag,
     event_description: (events.data ?? []).find((e) => e.name === s.event_tag)?.description ?? null,
-    details: s.details, bring_note: s.bring_note, guest_limit: s.guest_limit,
+    location: s.location, details: s.details, bring_note: s.bring_note, guest_limit: s.guest_limit,
     seats: { max_aboard: 12, captains: s.captain_count, held: s.held_seats, passenger_capacity: s.passenger_capacity,
       confirmed: s.confirmed_count, open: Math.max(0, s.passenger_capacity - s.confirmed_count), waitlist: s.waitlist_count },
     captains: (crew.data ?? []).map((r) => name(r.captain_id)),
@@ -136,7 +136,7 @@ server.registerTool('list_sails', {
   if (error) throw error;
   const verdicts = new Map((fc.data ?? []).map((f) => [f.sail_id, f.verdict]));
   return (data ?? []).map((s) => ({
-    id: s.id, title: s.title, when: when(s.starts_at), event: s.event_tag, status: s.status,
+    id: s.id, title: s.title, when: when(s.starts_at), location: s.location, event: s.event_tag, status: s.status,
     open_seats: Math.max(0, s.passenger_capacity - s.confirmed_count), passengers: `${s.confirmed_count}/${s.passenger_capacity}`,
     held: s.held_seats, waitlist: s.waitlist_count, weather: verdicts.get(s.id) ?? null,
   }));
@@ -191,6 +191,7 @@ server.registerTool('create_sail', {
     title: z.string().default('Sail'),
     event_tag: z.string().optional().describe('e.g. Boatmakase, Fireworks, Air & Water Show'),
     details: z.string().optional(),
+    location: z.string().max(300).optional().describe('Meeting spot, e.g. Burnham Harbor, 500 E Waldron Dr'),
     bring_items: z.array(z.string()).optional().describe('What to bring, one item each, e.g. ["Rosé", "Swimsuits"]'),
     notify: z.boolean().default(true).describe('Email members about the new sail'),
     held_seats: z.number().int().min(0).max(12).default(1),
@@ -206,16 +207,17 @@ server.registerTool('create_sail', {
     p_ends_at: new Date(start.getTime() + a.hours * 3600_000).toISOString(),
     p_event_tag: a.event_tag ?? null, p_details: a.details ?? null, p_bring_note: null,
     p_held_seats: a.held_seats, p_captain_ids: captainIds, p_notify: a.notify, p_bring_items: a.bring_items ?? [],
-    p_guest_limit: a.guest_limit ?? null,
+    p_guest_limit: a.guest_limit ?? null, p_location: a.location ?? null,
   });
   return sailDetail(id as string);
 }));
 
 server.registerTool('update_sail', {
-  description: 'Change a sail’s title, time, event tag or details. Only the fields given change. Use add_bring_item for the bring list.',
+  description: 'Change a sail’s title, time, location, event tag or details. Only the fields given change. Use add_bring_item for the bring list.',
   inputSchema: {
     sail_id: sailId, title: z.string().optional(), starts_at: z.string().optional(), ends_at: z.string().optional(),
     event_tag: z.string().optional().describe('Empty string clears it'), details: z.string().optional(),
+    location: z.string().max(300).optional().describe('Meeting spot. Empty string clears it'),
     guest_limit: z.number().int().min(0).max(10).optional(),
   },
 }, wrap(async (a) => {
@@ -226,7 +228,7 @@ server.registerTool('update_sail', {
     p_starts_at: a.starts_at ? new Date(a.starts_at).toISOString() : s.starts_at,
     p_ends_at: a.ends_at ? new Date(a.ends_at).toISOString() : s.ends_at,
     p_event_tag: a.event_tag ?? s.event_tag, p_details: a.details ?? s.details, p_bring_note: s.bring_note,
-    p_guest_limit: a.guest_limit ?? null,
+    p_guest_limit: a.guest_limit ?? null, p_location: a.location ?? null,
   });
   return sailDetail(a.sail_id);
 }));

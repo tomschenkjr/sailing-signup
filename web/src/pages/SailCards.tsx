@@ -39,6 +39,7 @@ export function SailTicket({ sail, mine, crewing, forecast, description }: {
         <time className="muted small" dateTime={sail.starts_at}>
           <span className="sr-only">{fmtDay(sail.starts_at)} · </span>{fmtTime(sail.starts_at)}–{fmtTime(sail.ends_at)}
         </time>
+        {sail.location && <p className="muted small m0">{sail.location}</p>}
         <SailEvent tag={sail.event_tag} description={description} />
         {!cancelled && (
           <SailOccupancy sail={sail} crewing={crewing} confirmed={mine?.status === 'confirmed'} />
