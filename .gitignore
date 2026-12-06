@@ -6,3 +6,7 @@ supabase/.branches
 supabase/.temp
 .DS_Store
 *.tsbuildinfo
+coverage/
+.c8/
+quality-report.*
+rpc-coverage.json
