@@ -4,7 +4,7 @@ import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
 import { fmtRange } from '../lib/format';
 import type { Forecast, Sail, Signup } from '../lib/types';
-import { ErrorNote, useLoader, WeatherBadge } from '../components';
+import { ErrorNote, SetupBanner, useLoader, WeatherBadge } from '../components';
 import { Button, ToggleChip } from '../ui/controls';
 import { StatusBadge } from '../ui/seating';
 import { SailEvent, SailOccupancy, SailTicket } from './SailCards';
@@ -42,6 +42,7 @@ export default function SailList({ view = savedView(), month }: { view?: SailsVi
 
   return (
     <div className={`sailing-list stack sails-${view}`}>
+      <SetupBanner />
       <div className="sails-head">
         <h1 className="m0">Sails</h1>
         <div className="chips sails-filters" role="group" aria-label="Filter sails">

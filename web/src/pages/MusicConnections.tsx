@@ -8,6 +8,7 @@ import { Button } from '../ui/controls';
 const NAMES: Record<ConnectService, string> = { spotify: 'Spotify', tidal: 'Tidal' };
 
 // What the music-connect function redirects back with: #/profile/music/<service>/<outcome>
+// (or #/setup/music/... when connecting from the setup flow)
 const OUTCOMES: Record<string, (s: string) => string> = {
   connected: (s) => `${s} connected. Your favourites were imported.`,
   cancelled: (s) => `You cancelled connecting ${s}.`,
@@ -31,7 +32,8 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export function MusicConnections({ userId }: { userId: string }) {
+/** `returnTo` is the page Tidal / Spotify send people back to: the Profile (default) or the setup flow. */
+export function MusicConnections({ userId, returnTo = 'profile' }: { userId: string; returnTo?: 'profile' | 'setup' }) {
   const route = useRoute();
   const [available, setAvailable] = useState<Record<ConnectService, boolean> | null>(null);
   const [conns, setConns] = useState<MusicConnection[]>([]);
@@ -56,17 +58,17 @@ export function MusicConnections({ userId }: { userId: string }) {
 
   // Coming back from Spotify / Tidal.
   useEffect(() => {
-    if (route[0] === 'profile' && route[1] === 'music' && route[2] && route[3]) {
+    if (route[0] === returnTo && route[1] === 'music' && route[2] && route[3]) {
       const name = NAMES[route[2] as ConnectService] ?? 'The service';
       setNote((OUTCOMES[route[3]] ?? OUTCOMES.failed)(name));
-      navigate('/profile');
+      navigate(`/${returnTo}`);
       load().catch(() => null);
     }
-  }, [route, load]);
+  }, [route, load, returnTo]);
 
   const connect = async (s: ConnectService) => {
     setBusy(s); setNote(null);
-    try { window.location.href = (await call<{ url: string }>({ action: 'start', service: s })).url; }
+    try { window.location.href = (await call<{ url: string }>({ action: 'start', service: s, ...(returnTo === 'setup' ? { return_to: 'setup' } : {}) })).url; }
     catch (e) { setNote((e as Error).message); setBusy(null); }
   };
   const resync = async (s: ConnectService) => {

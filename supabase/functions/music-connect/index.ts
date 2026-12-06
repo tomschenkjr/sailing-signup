@@ -1,7 +1,8 @@
 // Connect Spotify / Tidal accounts and import favourite artists, songs and genres (#14).
 //
 //   POST {action:"status"}                 → which services are set up (signed-in user)
-//   POST {action:"start", service}         → URL to the service's approval page (signed-in user)
+//   POST {action:"start", service, return_to?} → URL to the service's approval page (signed-in user);
+//                                             return_to "profile" (default) or "setup" picks the page it lands on
 //   GET  /music-connect/callback?code&state → the service sends people back here; we store
 //                                             encrypted tokens, import, and redirect to the app
 //   POST {action:"sync", service}          → re-import now (signed-in user)
@@ -100,10 +101,12 @@ async function sync(userId: string, service: Service) {
 
 // --- Callback from Spotify / Tidal --------------------------------------------
 async function callback(url: URL): Promise<Response> {
-  const back = (service: string, outcome: string) =>
-    Response.redirect(`${appUrl}#/profile/music/${encodeURIComponent(service)}/${encodeURIComponent(outcome)}`, 302);
   const state = url.searchParams.get('state') ?? '';
   const { data: st } = await db.from('music_oauth_states').delete().eq('state', state).select().maybeSingle();
+  // Only the allow-listed targets; anything else lands on the Profile.
+  const target = st?.return_to === 'setup' ? 'setup' : 'profile';
+  const back = (service: string, outcome: string) =>
+    Response.redirect(`${appUrl}#/${target}/music/${encodeURIComponent(service)}/${encodeURIComponent(outcome)}`, 302);
   if (!st) return back('unknown', 'expired');
   const service = st.service as Service;
   if (url.searchParams.get('error')) return back(service, url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'refused');
@@ -159,7 +162,9 @@ Deno.serve(async (req) => {
       if (!appUrl) return reply({ error: 'APP_URL is not set' }, 500);
       const state = random(24);
       const verifier = random(48);
-      const { error } = await db.from('music_oauth_states').insert({ state, user_id: me, service, code_verifier: verifier });
+      // Only the setup flow sets a return target, so the profile path works before the migration is applied.
+      const returnTo = body.return_to === 'setup' ? { return_to: 'setup' } : {};
+      const { error } = await db.from('music_oauth_states').insert({ state, user_id: me, service, code_verifier: verifier, ...returnTo });
       if (error) throw new Error(error.message);
       return reply({ url: providers[service].authorizeUrl(c, redirectUri, state, await challengeFor(verifier)) });
     }

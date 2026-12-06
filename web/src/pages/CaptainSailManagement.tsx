@@ -2,10 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { Section } from '../components';
 import { displayName, fmtDay } from '../lib/format';
 import { rpc } from '../lib/supabase';
-import type { Member, Sail, Signup } from '../lib/types';
+import type { Member, Profile, Sail, Signup } from '../lib/types';
 import { Button, FormField } from '../ui/controls';
 import { Avatar, SeatStrip } from '../ui/seating';
 import { TierBadge } from './Tiers';
+import { setupHeadsUp } from '../lib/setup';
+
+/** What a member said in profile setup (#63). */
+export type SetupAnswers = Pick<Profile, 'id' | 'sailing_experience' | 'seasickness' | 'dietary_note'>;
 
 interface CaptainSailManagementProps {
   sail: Sail;
@@ -15,6 +19,7 @@ interface CaptainSailManagementProps {
   members: Map<string, Member>;
   allMembers: Member[];
   prefsByUser: Map<string, string[]>;
+  answers: Map<string, SetupAnswers>;
   guestNotes: Map<string, string | null>;
   tiers: Map<string, number>;   // #64
   me: string;
@@ -24,7 +29,7 @@ interface CaptainSailManagementProps {
 }
 
 export default function CaptainSailManagement({
-  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, guestNotes, tiers, me, busy, act, children,
+  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, answers, guestNotes, tiers, me, busy, act, children,
 }: CaptainSailManagementProps) {
   const [fillWith, setFillWith] = useState('');
   const [addCaptain, setAddCaptain] = useState('');
@@ -51,6 +56,10 @@ export default function CaptainSailManagement({
     }
   }
   const headsUp = [...preferenceCounts.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => `${count} ${label.toLowerCase()}`);
+  headsUp.push(...setupHeadsUp(confirmed.flatMap((signup) => {
+    const a = signup.user_id ? answers.get(signup.user_id) : undefined;
+    return a ? [a] : [];
+  })));
   if (noteCount) headsUp.push(`${noteCount} guest note${noteCount === 1 ? '' : 's'}`);
 
   const counts = [

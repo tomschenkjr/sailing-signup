@@ -29,6 +29,8 @@ tests/db/   seat/waitlist/permission tests against an in-memory Postgres
 
 ## Music
 
+**Profile setup.** A newly approved member who signs in is taken through a short, step-by-step setup at `#/setup`: name (the only required answer), mobile (captains), whether they have sailed before, food and drink needs, seasickness, music (including connecting Tidal), and email alerts, then a welcome. Each step saves on Continue, every step except the name can be skipped, and a banner on Sails and Profile reminds them until they finish. The flow comes back on the next sign-in; members and captains approved before it shipped never see it. Captains see first-time sailors, seasickness and allergy notes on each sail's heads-up list. All of these answers can be changed later on the Profile and are visible to the person and to captains only.
+
 On their Profile, people pick genres and add favourite artists and songs (up to 25 each), and can say which service they listen on (Tidal, Spotify, Apple Music) with an optional link. Each sail page shows **Music aboard**: what the members with a seat and the captains aboard like, most popular first. Guests aren't counted because they have no profile. Only captains and people on that sail see it, and people only see their own music on their profile. The playlist agent reads the same thing through the MCP tool `get_sail_music` (see #29).
 
 ### Connecting Spotify or Tidal

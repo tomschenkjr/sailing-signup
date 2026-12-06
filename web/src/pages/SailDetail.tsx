@@ -11,7 +11,7 @@ import { SailDaySections } from '../plan';
 import type { FaqQuestion } from '../lib/faq';
 import { Button, FormField } from '../ui/controls';
 import { Avatar, StatusBadge } from '../ui/seating';
-import CaptainSailManagement from './CaptainSailManagement';
+import CaptainSailManagement, { type SetupAnswers } from './CaptainSailManagement';
 import '../styles/passenger.css';
 import '../styles/captain.css';
 
@@ -31,7 +31,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const [guestDraft, setGuestDraft] = useState<GuestDraft>({ name: '', notes: '' });
 
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music, faq, tiers] = await Promise.all([
+    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music, faq, tiers, answers] = await Promise.all([
       supabase.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
       supabase.from('sail_captains').select('captain_id').eq('sail_id', sailId),
       supabase.from('signups').select('*').eq('sail_id', sailId).order('position'),
@@ -47,6 +47,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       supabase.from('faq_questions').select('section, anchor, answer')
         .in('section', ['dock', 'wear']).in('anchor', ['meeting-spot', 'arrival', 'shoes', 'layers', 'sun']),
       supabase.from('member_tiers').select('user_id, tier'),               // #64: empty unless you're a captain
+      supabase.from('profiles').select('id, sailing_experience, seasickness, dietary_note'),   // #63: captains see all; others only their own
     ]);
     if (sail.error) throw sail.error;
     if (faq.error || events.error) throw faq.error ?? events.error;
@@ -67,6 +68,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       msgs: (msgs.data ?? []) as Announcement[],
       forecast: fc.data as Forecast | null,
       prefsByUser,
+      answers: new Map(((answers.data ?? []) as SetupAnswers[]).map((a) => [a.id, a])),
       guestNotes: new Map(((notes.data ?? []) as GuestDetail[]).map((g) => [g.signup_id, g.notes])),
       music: music.error ? null : (music.data as SailMusic),
       event: ((events.data ?? []) as EventType[]).find((event) => event.name === s?.event_tag),
@@ -420,7 +422,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           {seatStatus}
           {guests}
           <CaptainSailManagement sail={s} crew={data.crew} confirmed={confirmed} waitlist={waitlist}
-            members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} guestNotes={data.guestNotes} tiers={data.tiers}
+            members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} answers={data.answers} guestNotes={data.guestNotes} tiers={data.tiers}
             me={me} busy={busy} act={act}>
             {weather}
             {bringList}

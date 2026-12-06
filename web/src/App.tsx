@@ -1,8 +1,9 @@
 import { configured } from './lib/supabase';
 import { useSession } from './lib/session';
-import { useRoute } from './lib/router';
+import { navigate, useHashQuery, useRoute } from './lib/router';
+import { shouldStartSetup, skippedThisSession } from './lib/setup';
 import { AppFrame } from './ui/AppFrame';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 
 const FoundationGallery = import.meta.env.DEV ? lazy(() => import('./ui/FoundationGallery')) : null;
 import Login from './pages/Login';
@@ -15,10 +16,14 @@ import ProfilePage from './pages/Profile';
 import Captains from './pages/Captains';
 import UserManagement from './pages/UserManagement';
 import Faq from './pages/Faq';
+import Setup from './pages/Setup';
 
 export default function App() {
   const { session, profile, loading, isCaptain } = useSession();
   const route = useRoute();
+  const query = useHashQuery();
+  const startSetup = !loading && shouldStartSetup(profile, route, skippedThisSession());
+  useEffect(() => { if (startSetup) navigate('/setup'); }, [startSetup]);
 
   if (FoundationGallery && route[0] === '_ui') {
     return <Suspense fallback={null}><FoundationGallery /></Suspense>;
@@ -31,6 +36,9 @@ export default function App() {
   if (loading) return <main className="center"><p className="muted">Loading…</p></main>;
   if (!session) return <Login />;
   if (!profile || profile.status !== 'approved') return <Pending />;
+
+  if (route[0] === 'setup') return <Setup />;
+  if (startSetup) return <main className="center"><p className="muted">Loading…</p></main>;
 
   let page;
   const [a, b, c] = route;
@@ -47,5 +55,10 @@ export default function App() {
   else page = <SailList />;
 
   const activePath = !a || ['sail', 'sails', 'new'].includes(a) ? '/' : a === 'admin' ? '/captains' : `/${a}`;
-  return <AppFrame activePath={activePath} isCaptain={isCaptain}>{page}</AppFrame>;
+  // #63: pages reached from the setup flow link back to it.
+  const fromSetup = query.get('from') === 'setup';
+  return <AppFrame activePath={activePath} isCaptain={isCaptain}>
+    {fromSetup && <a className="setup-back" href="#/setup">‹ Back to setup</a>}
+    {page}
+  </AppFrame>;
 }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Profile } from './types';
+import { resetSetupSession } from './setup';
 
 interface Ctx {
   session: Session | null;
@@ -36,7 +37,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       }
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'SIGNED_OUT') resetSetupSession();   // #63: the setup flow comes back on the next sign-in
       setSession(s);
       setTimeout(() => loadProfile(s), 0);
     });
