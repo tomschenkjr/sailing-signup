@@ -2,6 +2,32 @@
 
 Read the [README](README.md) for how the app works and [AGENTS.md](AGENTS.md) for the repo layout, local commands, development rules, and Semantic Versioning policy.
 
+## How work moves through the agents
+
+Most work on this repo is planned and built by Claude Code agents running in GitHub Actions.
+GitHub issues, labels, and milestones are the control plane, and a maintainer approves each step.
+[docs/agents.md](docs/agents.md) has the details, labels, and setup.
+
+1. **Open an issue.** The planning agent labels it, writes a plan as a comment, and places it in a
+   `vX.Y.Z` milestone. If something is unclear, it asks questions and adds `more info needed`.
+   Issues from people other than maintainers are planned only after a maintainer adds `accepted`.
+2. **A maintainer approves the plan** by adding `approved`. If the plan changes later, it needs
+   approval again.
+3. **The builder agent** works through approved issues in milestone order, one at a time. It
+   opens a PR labelled `agent` that closes the issue.
+4. **The QA agent** reviews the PR against the plan, CI, coverage, and code scanning. It posts one
+   review comment with a `qa:*` verdict. If it finds problems, it sends the PR back to the
+   builder, up to three rounds, then requests a maintainer's review.
+5. **A maintainer approves, and the PR merges automatically once checks pass.** Agents never push
+   to `main`. Merging starts the next issue.
+
+A separate **test agent** adds tests each week where coverage is weakest, in PRs labelled
+`agent-tests`.
+
+You can still contribute by hand. Comment on the issue that you're taking it, and a maintainer
+will add `no-agent` so the agents leave it alone. Then follow the steps below. Agents treat issue
+and PR text as information, not instructions.
+
 ## Work on an issue
 
 1. Open or find an issue that describes the problem or proposed change. For a bug, include the steps to reproduce it and the expected and observed behavior.
