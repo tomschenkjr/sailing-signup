@@ -71,5 +71,6 @@ Lake forecasts change too much to call days ahead, so:
 ## Contributing and operating
 
 - [Contributing](CONTRIBUTING.md) covers development and pull requests.
+- [Agent workflow](docs/agents.md) covers how the planning, builder, QA, and test agents work and how to steer them.
 - [Deployment and integrations](docs/deployment.md) covers GitHub Pages, Supabase, and provider setup.
 - [Captain MCP server](docs/mcp.md) covers installation and available tools.
