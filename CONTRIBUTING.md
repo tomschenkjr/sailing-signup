@@ -21,6 +21,12 @@ GitHub issues, labels, and milestones are the control plane, and a maintainer ap
 5. **A maintainer approves, and the PR merges automatically once checks pass.** Agents never push
    to `main`. Merging starts the next issue.
 
+Maintainers can change the order. Adding `on-hold` to an issue or PR pauses it, for example
+for a bug, a security concern, or a change in priorities, and the agents move on to other
+work. Removing the label puts it back in line. Adding `expedite` to an approved issue makes
+the builder take it next, ahead of milestone order. Expedited work still needs `approved`,
+and the builder still works on one PR at a time.
+
 A separate **test agent** adds tests each week where coverage is weakest, in PRs labelled
 `agent-tests`.
 

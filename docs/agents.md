@@ -75,6 +75,8 @@ Each run's job summary says why it waited or what it picked.
 | `testing` | test agent | Work that only adds or changes tests |
 | `no-agent` | you | Agents leave this issue alone |
 | `builder-stuck` | builder picker | The builder retried this issue and still produced no PR. The picker skips it until you remove the label |
+| `on-hold` | you | Paused (bug, security concern, reprioritised). Agents skip it; on a PR, it no longer blocks the builder. Created by the picker if missing |
+| `expedite` | you | Build next, ahead of milestone order. Still needs `approved`. Created by the picker if missing |
 | `planning` | planner | The "Planning log" issue where sweeps summarise changes in order |
 | `area:*` | planner | What part of the app it touches |
 
@@ -99,6 +101,8 @@ When the numbers settle, we can turn patch coverage into a required check.
 - **Change the order:**
   - move an issue to another milestone yourself, and comment why so the planner keeps it; or
   - comment "move this to v0.7.0" and the planner will re-plan.
+- **Pause something:** add `on-hold` to an issue or PR. The queue moves on without it (a held milestone no longer stalls later ones, and the run summary names what was skipped). Remove the label to put it back in line.
+- **Rush something:** add `expedite` (and `approved`) to an issue. The builder takes it next, after any agent PR already open. An unapproved expedite issue is only mentioned in the run summary.
 - **Keep the agents off an issue:** add `no-agent`.
 - **Retry a failed build:** remove `in progress` from the issue (and close any draft PR).
 - **Stale `in progress`:** builder runs are serialised, so an `in progress` issue with no open `agent` PR means the last run ended without one. The picker then retries on its own:

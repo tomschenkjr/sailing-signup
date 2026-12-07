@@ -35,6 +35,14 @@ The run's prompt names one issue, or says `sweep`. In both cases, only issues on
     questions, or
   - has `planned` but its title or body changed after your plan comment.
 
+Skip anything labelled `on-hold`: a maintainer paused it. Don't re-plan it, change its milestone
+or remove the label (you may still answer direct questions on it). If a held issue is the last
+open issue in its milestone, leave **one** comment suggesting Tom move it to the next version so
+the milestone can be released without it. Don't move it yourself.
+
+An `expedite` issue that isn't planned yet gets planned first. Keep its milestone placement
+honest: usually a patch release on the latest version. Never add or remove `expedite` or `on-hold`.
+
 Skip anything labelled `in progress`: the builder owns it. If its plan looks wrong, comment
 instead of changing it.
 
