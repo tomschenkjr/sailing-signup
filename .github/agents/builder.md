@@ -50,6 +50,9 @@ look-alike plan comment from another account.
 7. **Comment on the issue** with a link to the PR. Leave `in progress` on until the PR is merged
    or closed.
 
+If the issue gets `on-hold` while you're working, stop: comment where you got to, leave the
+branch, and don't open a PR.
+
 If checks fail and you can't fix them in this run, open the PR as a **draft**. Explain what fails
 and what you tried, and comment on the issue.
 
