@@ -99,6 +99,27 @@ Move it in the sidebar, or reply `yes` and the planner moves it. It asks once pe
 daily sweep the planner also flags work that's bigger than its milestone's bump; it never renumbers
 milestones.
 
+## Project status update
+
+Every morning (7:17 AM Chicago) *Agent - project status update* posts a status update to the
+GitHub Project **Sailing Signup agents** (set `AGENT_PROJECT_TITLE` to use another), marked
+On track, At risk or Off track. It covers:
+
+1. **Shipped** since the last update: merged PRs and releases. If nothing, the last shipment and when.
+2. **Blocked or stuck**, each with why and what to do: plans awaiting approval, unanswered questions,
+   PRs awaiting review, stuck issues, workflows failing on `main`, a pipeline that stopped running.
+3. **Code coverage** by area, with the change since the last update (from the Quality reports).
+4. **Code quality and security:** open CodeQL security and quality alerts, and Dependabot alerts.
+
+**Off track:** a workflow failing on `main`, the pipeline not run for two hours, or a high or critical
+security alert. **At risk:** a stuck issue, a plan waiting more than two days, or any other open
+security alert. Otherwise on track.
+
+**Setup:** GitHub's workflow token can't reach a personal account's Projects, so create a classic
+personal access token with the scopes `project` and `security_events` (for Dependabot alerts) and
+save it as the repo secret **`PROJECT_TOKEN`**. Until then the workflow skips with a notice. Run it
+with *dry run* ticked to see the update in the run summary without posting it.
+
 ## Labels
 
 | Label | Set by | Meaning |

@@ -21,7 +21,7 @@ From the repository root, start the dev server with `(cd web && npm ci && npm ru
 node tests/weather/verdict.test.mjs
 node tests/music/providers.test.mjs
 node --test tests/notifications/email.test.mjs
-node --test tests/agents/pipeline.test.mjs
+node --test tests/agents/pipeline.test.mjs tests/agents/project-status.test.mjs
 (cd mcp && npm ci && npm run build)
 ```
 

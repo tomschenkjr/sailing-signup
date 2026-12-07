@@ -33,7 +33,7 @@ jobs:
       - name: Notification and sign-in email tests
         run: node --test tests/notifications/email.test.mjs
       - name: Agent pipeline scenarios
-        run: node --test tests/agents/pipeline.test.mjs
+        run: node --test tests/agents/pipeline.test.mjs tests/agents/project-status.test.mjs
       - name: MCP server compiles
         working-directory: mcp
         run: npm ci && npm run build

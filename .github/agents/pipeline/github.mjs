@@ -4,22 +4,29 @@ import { LABELS } from './core.mjs';
 
 const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 const GRAPHQL = process.env.GITHUB_GRAPHQL_URL ?? `${API}/graphql`;
-const token = () => process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? (() => { throw new Error('GH_TOKEN is not set'); })();
-const headers = () => ({ authorization: `Bearer ${token()}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'x-github-api-version': '2022-11-28' });
+const envToken = () => process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? (() => { throw new Error('GH_TOKEN is not set'); })();
+const headers = (token) => ({ authorization: `Bearer ${token ?? envToken()}`, accept: 'application/vnd.github+json', 'content-type': 'application/json', 'x-github-api-version': '2022-11-28' });
 
-async function request(url, init, attempt = 1) {
-  const res = await fetch(url, { ...init, headers: headers() });
-  if (res.status >= 500 && attempt < 3) return request(url, init, attempt + 1);
+async function request(url, init, token, attempt = 1) {
+  const res = await fetch(url, { ...init, headers: headers(token) });
+  if (res.status >= 500 && attempt < 3) return request(url, init, token, attempt + 1);
   const text = await res.text();
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) throw Object.assign(new Error(`${init.method ?? 'GET'} ${url} → ${res.status} ${json?.message ?? text}`), { status: res.status });
   return json;
 }
-export const rest = (method, path, body) => request(`${API}${path}`, { method, body: body && JSON.stringify(body) });
-export async function graphql(query, variables) {
-  const json = await request(GRAPHQL, { method: 'POST', body: JSON.stringify({ query, variables }) });
+/** REST call. `token` overrides GH_TOKEN (the project status job uses a personal token for Projects). */
+export const rest = (method, path, body, { token } = {}) => request(`${API}${path}`, { method, body: body && JSON.stringify(body) }, token);
+export async function graphql(query, variables, { token } = {}) {
+  const json = await request(GRAPHQL, { method: 'POST', body: JSON.stringify({ query, variables }) }, token);
   if (json.errors?.length) throw new Error(`GraphQL: ${json.errors.map((e) => e.message).join('; ')}`);
   return json.data;
+}
+/** Downloads a file (e.g. an artifact zip) to bytes; redirects to storage drop the auth header. */
+export async function download(path, { token } = {}) {
+  const res = await fetch(`${API}${path}`, { headers: headers(token), redirect: 'follow' });
+  if (!res.ok) throw Object.assign(new Error(`GET ${path} → ${res.status}`), { status: res.status });
+  return Buffer.from(await res.arrayBuffer());
 }
 
 const ACTOR = 'login __typename';
