@@ -32,6 +32,11 @@ plannable() {
   local issue=$1 author
   author=$(gh api "repos/$REPO/issues/$issue" --jq .user.login)
   is_approver "$author" && return 0
+  # The planner (workflow token) opens issues only to split work it already planned. Not the
+  # pipeline's own bookkeeping issues: the planning log and the status issue.
+  if [ "$author" = "github-actions[bot]" ]; then
+    has_label "$issue" planning || has_label "$issue" agent-status || return 0
+  fi
   has_label "$issue" accepted && [ -n "$(label_added_by_approver "$issue" accepted)" ]
 }
 

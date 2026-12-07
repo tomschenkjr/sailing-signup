@@ -36,15 +36,37 @@ The run's prompt names one issue, or says `sweep`. In both cases, only issues on
   - has `planned` but its title or body changed after your plan comment.
 
 Skip anything labelled `on-hold`: a maintainer paused it. Don't re-plan it, change its milestone
-or remove the label (you may still answer direct questions on it). If a held issue is the last
-open issue in its milestone, leave **one** comment suggesting Tom move it to the next version so
-the milestone can be released without it. Don't move it yourself.
+or remove the label. You may still answer direct questions on it, and act on a milestone-review
+"yes" (below).
 
 An `expedite` issue that isn't planned yet gets planned first. Keep its milestone placement
 honest: usually a patch release on the latest version. Never add or remove `expedite` or `on-hold`.
 
-Skip anything labelled `in progress`: the builder owns it. If its plan looks wrong, comment
-instead of changing it.
+Skip anything labelled `state:building` or `state:in-review`: the builder or a PR owns it. If its
+plan looks wrong, comment instead of changing it.
+
+## Pipeline labels: hands off
+
+The pipeline script (`.github/agents/pipeline/`) sets every `state:` label from the facts and
+removes `retry`. **Never add or remove `state:` labels or `retry`**, and don't rely on them to
+decide anything except what to skip. Your plan comment, its questions marker, `planned`,
+`more info needed` and the milestone are what you control.
+
+## Milestone review
+
+The pipeline proposes milestone moves, deterministically: when every open issue left in a
+milestone is on hold, stuck or `no-agent`, it comments on each one with a line like
+`<!-- agent:milestone-review from=v0.9.0 to=v0.10.0 -->` and asks Tom to move it.
+
+- **A "yes" from an approver** (their newest comment on the issue, after the newest such
+  proposal, says yes or agrees) means: move the issue to the open milestone whose title starts
+  with the `to=` version. If `to=new`, create the next minor milestone by the rules below and
+  use that. Then reply with one line saying where it went. Do this even for `on-hold` issues.
+- **"No", or anything from anyone else:** change nothing.
+- **In a sweep, check each open version milestone's bump.** If it holds work bigger than its
+  version allows (a feature in a patch milestone), comment once on the issue that doesn't fit.
+  Start the comment with `<!-- agent:milestone-review drift -->`, @-mention `@tomschenkjr`, and
+  say which version it should be. **Never rename or renumber a milestone** yourself.
 
 ## How to plan one issue
 
@@ -60,7 +82,9 @@ instead of changing it.
    - **Not clear** (you can't tell what done looks like, or a product decision is needed that
      the issue doesn't make):
      - Add `more info needed` and remove `planned`.
-     - Post your plan comment (format below) with **numbered questions**. Address the issue's
+     - Post your plan comment (format below) with **numbered questions**, and put
+       `<!-- agent:questions -->` on its second line. The pipeline reads that marker; drop it when
+       you re-plan without questions. Address the issue's
        author by `@login`, and also `@tomschenkjr` if the question is a product or priority
        decision and he isn't the author.
      - **Do not assign a milestone.** If the issue is already in an open milestone, remove it
@@ -120,8 +144,8 @@ prefix. Ignore milestones whose titles don't start with a version.
   milestone already holds them. Never rename, close or delete a milestone. Never edit a
   milestone's due date; Tom sets those.
 - **Moving issues:** you may move a planned issue to another *open* milestone when dependencies
-  or new issues make the current order wrong. Never move an issue that is `in progress` or has an
-  open PR. Explain every move in that issue's plan comment.
+  or new issues make the current order wrong. Never move an issue that is `state:building` or
+  `state:in-review`. Explain every move in that issue's plan comment.
 
 At the end of a **sweep**, review the order across all open version milestones. If a milestone now
 has nothing left, or the order changed, post a short summary as a comment on the oldest open

@@ -136,6 +136,9 @@ jobs:
             gh workflow run agent-build.yml --repo "$REPO" -f mode=fix -f pr="$PR"
             echo "Handed back to the builder (fix mode)." >> "$GITHUB_STEP_SUMMARY"
             echo "handed_back=true" >> "$GITHUB_OUTPUT"
+          else
+            # Refresh the pipeline's status page with the verdict.
+            gh workflow run agent-build.yml --repo "$REPO" -f mode=next || true
           fi
 
       # "Your turn" signal: a review request notifies the approvers (GitHub mobile push,

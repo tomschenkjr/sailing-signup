@@ -1,23 +1,25 @@
-# Builder agent: takes the next planned issue from the lowest open version milestone and opens a PR.
-# Only issues an approver has labelled `approved` (after reading the plan), one at a time; it waits
-# for Tom to merge each PR before starting the next one.
+# Builder agent: builds the next issue in the agent pipeline and opens a PR.
+# The pipeline (.github/agents/pipeline/) reads GitHub on every run, records each issue's state as a
+# `state:` label, refreshes the pinned "Agent status" issue, and picks at most one issue to build.
+# Every trigger below runs that same check; none carries meaning of its own, and the hourly schedule
+# catches anything an event missed.
 # Fix mode (dispatched by the QA agent, or by hand): address the QA findings on an open `agent` PR.
-# Instructions: .github/agents/builder.md. Picker: .github/agents/next-work.sh. Setup: docs/agents.md.
+# Instructions: .github/agents/builder.md. Design and setup: docs/agents.md.
 name: Agent - build next issue
 
 on:
   issues:
-    types: [labeled]          # an approver added `approved`: start if nothing else is running
+    types: [labeled, unlabeled]   # an approver steered: approved, retry, on-hold, expedite, no-agent
   pull_request:
-    types: [closed]           # an agent PR was merged: start the next issue right away
+    types: [closed]               # a PR merged or closed: hand off to a clean run (see redispatch)
   schedule:
-    - cron: "41 */3 * * *"    # and check every 3 hours
+    - cron: "23 * * * *"          # hourly backstop
   workflow_dispatch:
     inputs:
       mode:
-        description: "next = build the next issue; fix = address QA findings on an agent PR"
+        description: "next = check and build the next issue; dry-run = change nothing but the status issue; fix = address QA findings on an agent PR"
         type: choice
-        options: [next, fix]
+        options: [next, dry-run, fix]
         default: next
       pr:
         description: "PR number (fix mode only)"
@@ -35,12 +37,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A run started by a merged PR carries the PR's context, where claude-code-action blocks commands
-  # (restrict_untrusted_prs). So the merge path only dispatches a clean run and exits.
+  # A run started by a PR event carries the PR's context, where claude-code-action blocks commands
+  # (restrict_untrusted_prs). So the PR path only dispatches a clean run and exits.
   redispatch:
-    if: >-
-      github.event_name == 'pull_request' && github.event.pull_request.merged &&
-      contains(github.event.pull_request.labels.*.name, 'agent')
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -52,7 +52,8 @@ jobs:
     if: >-
       github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode != 'fix') ||
-      (github.event_name == 'issues' && github.event.label.name == 'approved' &&
+      (github.event_name == 'issues' &&
+       contains(fromJSON('["approved","retry","on-hold","expedite","no-agent"]'), github.event.label.name) &&
        contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login)))
     runs-on: ubuntu-latest
     outputs:
@@ -63,14 +64,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/agents
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - id: next
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
-        run: |
-          .github/agents/next-work.sh
-          grep '^reason=' "$GITHUB_OUTPUT" | cut -d= -f2- >> "$GITHUB_STEP_SUMMARY"
+          # Set the repo variable AGENT_PIPELINE_DRY_RUN=true to make every run a dry run.
+          DRY: ${{ (inputs.mode == 'dry-run' || vars.AGENT_PIPELINE_DRY_RUN == 'true') && '--dry-run' || '' }}
+        run: node .github/agents/pipeline/run.mjs $DRY
 
   build:
     needs: pick
@@ -115,12 +120,13 @@ jobs:
           ISSUE: ${{ needs.pick.outputs.issue }}
           SINCE: ${{ steps.started.outputs.at }}
         run: |
-          prs=$(gh pr list --repo "$REPO" --state open --json headRefName,createdAt \
-            --jq "[.[] | select((.headRefName | startswith(\"agent/$ISSUE-\")) and .createdAt >= \"$SINCE\")] | length")
-          comments=$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&since=$SINCE" \
-            --jq '[.[] | select((.user.login == "claude[bot]" or .user.login == "github-actions[bot]") and (.body | contains("agent:builder") | not) and (.body | contains("agent:planner") | not))] | length')
-          if [ "$prs" = 0 ] && [ "$comments" = 0 ]; then
-            echo "::error::The builder opened no PR and posted no comment on #$ISSUE."
+          # A PR that closes the issue (its `Closes #N`), or a question on the issue, since the run began.
+          prs=$(gh pr list --repo "$REPO" --state open --json number,createdAt,closingIssuesReferences \
+            --jq "[.[] | select(.createdAt >= \"$SINCE\" and any(.closingIssuesReferences[]; .number == $ISSUE))] | length")
+          asked=$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&since=$SINCE" \
+            --jq '[.[] | select(.user.type == "Bot" and (.body | contains("<!-- agent:questions -->")))] | length')
+          if [ "$prs" = 0 ] && [ "$asked" = 0 ]; then
+            echo "::error::The builder opened no PR that closes #$ISSUE and asked no question."
             exit 1
           fi
 
@@ -140,7 +146,26 @@ jobs:
               && why="$why The agent hit its turn limit."
           fi
           gh issue comment "$ISSUE" --repo "${{ github.repository }}" --body \
-            "<!-- agent:builder --> The builder run ended without a PR or a question.$why Run: $RUN_URL. The issue keeps \`in progress\`; the next pick retries it once, then marks it \`builder-stuck\`."
+            "<!-- agent:builder --> The builder run ended without a PR or a question.$why Run: $RUN_URL. The next check retries it once; a second miss marks it \`state:stuck\`."
+
+  # After a build, record what it produced (In review, Needs info, or a retry) right away.
+  refresh:
+    needs: [pick, build]
+    if: always() && needs.pick.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/agents
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
+        run: node .github/agents/pipeline/run.mjs --no-pick
 
   fix:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'fix'

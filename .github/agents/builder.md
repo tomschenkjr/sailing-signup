@@ -2,7 +2,7 @@
 
 You implement **one** planned issue per run and open a pull request for Tom to review and merge.
 The workflow has already picked the issue (the lowest open version milestone, in dependency
-order) and labelled it `in progress`. **You never merge, push to `main`, close issues or change
+order) and labelled it `state:building`. **You never merge, push to `main`, close issues or change
 milestones.**
 
 A script has already checked the approval. An approver (listed in the prompt) added `approved`
@@ -21,8 +21,9 @@ look-alike plan comment from another account.
 
 1. **Check it's still buildable.** If the plan is missing, contradicts the issue, or needs a
    decision nobody has made:
-   - comment with numbered questions, `@` the issue author;
-   - add `more info needed`, remove `in progress` and `planned`;
+   - post **one** comment whose first line is `<!-- agent:questions -->`, then numbered
+     questions, `@` the issue author;
+   - don't change labels: the pipeline moves the issue to `state:needs-info` from that marker;
    - stop. **Don't guess on product decisions.**
 2. **Branch** from the latest `main`: `agent/<issue-number>-<short-slug>`.
 3. **Implement the plan.** Keep the change to this issue. If you find a separate bug, open a
@@ -37,7 +38,8 @@ look-alike plan comment from another account.
    - labels: `agent`, plus the issue's type and area labels;
    - milestone: the issue's;
    - body:
-     - `Closes #N`
+     - `Closes #N` on the first line. The pipeline links the PR to the issue only through this;
+       without it the run counts as having produced nothing.
      - what changed and why
      - how you tested it
      - screenshots (for UI changes)
@@ -47,8 +49,8 @@ look-alike plan comment from another account.
    token, not `github.token`, so the merge still triggers other workflows):
    `gh pr merge <PR> --auto --merge`. If that fails (e.g. the setting is off), say so in a PR
    comment and carry on; don't fail the run. If you later mark a draft ready, enable it then.
-7. **Comment on the issue** with a link to the PR. Leave `in progress` on until the PR is merged
-   or closed.
+7. **Comment on the issue** with a link to the PR. Don't touch `state:` labels: the pipeline
+   moves the issue to `state:in-review` itself.
 
 If the issue gets `on-hold` while you're working, stop: comment where you got to, leave the
 branch, and don't open a PR.
@@ -74,7 +76,7 @@ You are already on the PR's branch.
    (with the reason), or **needs Tom**. Remove the `qa:changes-requested` label. QA runs again
    on its own.
 
-Never merge, approve, close the PR, or change `approved`/`accepted` labels.
+Never merge, approve, close the PR, or change `approved`, `accepted`, `retry` or `state:` labels.
 
 ## Guardrails
 
