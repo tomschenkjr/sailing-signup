@@ -1,0 +1,28 @@
+# Turns events into pipeline checks. The builder workflow (agent-build.yml) runs only on its hourly
+# schedule and on dispatch, so events that don't matter never queue a run there and can't displace a
+# pending check in its concurrency group. A dispatched run also has no PR context, which
+# claude-code-action needs (restrict_untrusted_prs blocks commands in a PR's context).
+name: Agent - pipeline trigger
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  nudge:
+    if: >-
+      (github.event_name == 'issues' &&
+       contains(fromJSON('["approved","retry","on-hold","expedite","no-agent"]'), github.event.label.name) &&
+       contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login))) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run agent-build.yml --repo "$REPO" -f mode=next
