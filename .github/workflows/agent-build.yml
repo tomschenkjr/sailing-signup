@@ -1,17 +1,14 @@
 # Builder agent: builds the next issue in the agent pipeline and opens a PR.
 # The pipeline (.github/agents/pipeline/) reads GitHub on every run, records each issue's state as a
 # `state:` label, refreshes the pinned "Agent status" issue, and picks at most one issue to build.
-# Every trigger below runs that same check; none carries meaning of its own, and the hourly schedule
-# catches anything an event missed.
+# Every run does that same check. Events (an approver's label change, a PR merged or closed) reach
+# it through agent-trigger.yml, which dispatches a run here; so every run in the concurrency group
+# below is a real check, and a newer pending run replacing an older one loses nothing.
 # Fix mode (dispatched by the QA agent, or by hand): address the QA findings on an open `agent` PR.
 # Instructions: .github/agents/builder.md. Design and setup: docs/agents.md.
 name: Agent - build next issue
 
 on:
-  issues:
-    types: [labeled, unlabeled]   # an approver steered: approved, retry, on-hold, expedite, no-agent
-  pull_request:
-    types: [closed]               # a PR merged or closed: hand off to a clean run (see redispatch)
   schedule:
     - cron: "23 * * * *"          # hourly backstop
   workflow_dispatch:
@@ -30,36 +27,19 @@ permissions:
   pull-requests: write
   issues: write
   id-token: write
-  actions: write            # the merge path dispatches a fresh run
+  actions: write            # fix mode dispatches a check when it's done
 
 concurrency:
   group: agent-builder
   cancel-in-progress: false
 
 jobs:
-  # A run started by a PR event carries the PR's context, where claude-code-action blocks commands
-  # (restrict_untrusted_prs). So the PR path only dispatches a clean run and exits.
-  redispatch:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run agent-build.yml --repo "$REPO" -f mode=next
-
   pick:
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && inputs.mode != 'fix') ||
-      (github.event_name == 'issues' &&
-       contains(fromJSON('["approved","retry","on-hold","expedite","no-agent"]'), github.event.label.name) &&
-       contains(format(',{0},', vars.AGENT_APPROVERS || 'tomschenkjr'), format(',{0},', github.event.sender.login)))
+    if: github.event_name == 'schedule' || inputs.mode != 'fix'
     runs-on: ubuntu-latest
     outputs:
       action: ${{ steps.next.outputs.action }}
       issue: ${{ steps.next.outputs.issue }}
-      milestone: ${{ steps.next.outputs.milestone }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,7 +87,6 @@ jobs:
             Follow .github/agents/builder.md exactly.
             Repository: ${{ github.repository }}
             Issue: #${{ needs.pick.outputs.issue }}
-            Milestone: ${{ needs.pick.outputs.milestone }}
             Approvers: ${{ vars.AGENT_APPROVERS || 'tomschenkjr' }}
           claude_args: >-
             --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep"
@@ -220,3 +199,10 @@ jobs:
         run: |
           gh pr comment ${{ inputs.pr }} --repo ${{ github.repository }} --body \
             "<!-- agent:builder --> The fix run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Tom, please take a look."
+
+      # A fix run can take the place of a pending check in the concurrency group, so queue one.
+      - name: Queue a pipeline check
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run agent-build.yml --repo ${{ github.repository }} -f mode=next

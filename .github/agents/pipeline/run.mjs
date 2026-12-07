@@ -6,7 +6,7 @@
 //   node .github/agents/pipeline/run.mjs --no-pick  reconcile and refresh the status, never start a build
 //
 // Env: GH_TOKEN, REPO (owner/name), AGENT_APPROVERS (comma-separated, default tomschenkjr).
-// Writes action=build|wait|idle, issue, milestone and reason to $GITHUB_OUTPUT when set.
+// Writes action=build|wait|idle and issue to $GITHUB_OUTPUT when set; the reason goes to the log.
 import fs from 'node:fs';
 import { decide } from './core.mjs';
 import { apply, fetchSnapshot, writeStatus } from './github.mjs';
@@ -38,9 +38,12 @@ if (dry) {
 }
 const statusNumber = await writeStatus({ repo, statusIssue, body, existingLabels: labels });
 
-const out = [`action=${decision.action}`, `issue=${decision.issue}`, `milestone=${decision.milestone}`, `reason=${decision.reason}`].join('\n');
-if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${out}\n`);
-if (process.env.GITHUB_STEP_SUMMARY) {
-  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${decision.reason}**\n\nStatus: #${statusNumber}${dry ? ' (dry run)' : ''}\n\n${actions.map((a) => `- ${describe(a)}`).join('\n')}\n`);
-}
+// Outputs: only values from a fixed set, so nothing read from GitHub reaches $GITHUB_OUTPUT.
+const ACTIONS = new Set(['build', 'wait', 'idle']);
+const action = ACTIONS.has(decision.action) ? decision.action : 'wait';
+const issue = action === 'build' && Number.isSafeInteger(decision.issue) && decision.issue > 0 ? String(decision.issue) : '';
+if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `action=${action}\nissue=${issue}\n`);
+// The reason and the changes go to the log and the status issue, not to files.
+for (const a of actions) console.error(`${dry ? '(dry run) ' : ''}${describe(a)}`);
+console.error(`Status: #${statusNumber}`);
 console.error(`→ ${decision.action}: ${decision.reason}`);

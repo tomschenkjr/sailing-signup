@@ -63,6 +63,10 @@ added by anyone else.
 What to build next is decided by a plain script, not the model: `.github/agents/pipeline/`
 (`core.mjs` decides, `github.mjs` reads and writes GitHub, `run.mjs` runs it). Every run:
 
+Runs come from the hourly schedule, from you (*Run workflow*), and from events: when an approver
+changes `approved`, `retry`, `on-hold`, `expedite` or `no-agent`, or a PR merges or closes, the
+small *Agent - pipeline trigger* workflow starts a check. QA verdicts and fix runs start one too.
+
 1. **Reads GitHub fresh:** open issues with their comments and label history, PRs and the issues
    they close, milestones. It never relies on the event that started it, so a missed event costs
    at most an hour.

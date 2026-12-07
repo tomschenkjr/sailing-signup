@@ -137,6 +137,11 @@ export function decide(snap, { runUrl = '', pick = true } = {}) {
       comment(d, `corrected-${e.label}-${e.at}`, `The pipeline sets \`state:\` labels from the facts, so it changed \`${e.label}\` back to \`${want ?? 'no state'}\`. To steer it, use \`approved\`, \`on-hold\`, \`expedite\`, \`retry\` or \`no-agent\`.`);
     }
     setState(d, d.state);
+    // An `approved` that no longer counts (plan changed, PR closed unmerged, or added by someone who
+    // isn't an approver) comes off, so adding it again is a fresh approval.
+    if (d.state === 'needs-approval' && d.issue.labels.includes('approved')) {
+      actions.push({ type: 'labels', issue: d.number, add: [], remove: ['approved'] });
+    }
     if (d.issue.labels.includes('retry')) actions.push({ type: 'labels', issue: d.number, add: [], remove: ['retry'] });
 
     if (d.state === 'stuck') {
@@ -148,7 +153,7 @@ export function decide(snap, { runUrl = '', pick = true } = {}) {
       comment(d, `retry-${d.lastStart}`, 'The last builder run ended without a PR or a question. It will be tried once more; a second miss marks it `state:stuck`.');
     }
     if (d.unmerged) {
-      comment(d, `unmerged-${d.unmerged.number}`, `${mention(snap)} PR #${d.unmerged.number} was closed without merging, so this issue needs approval again before it's rebuilt. Add \`approved\` to rebuild it as planned, or comment what should change.`);
+      comment(d, `unmerged-${d.unmerged.number}`, `${mention(snap)} PR #${d.unmerged.number} was closed without merging, so this issue needs approval again before it's rebuilt. The pipeline took \`approved\` off; add it again to rebuild as planned, or comment what should change.`);
     }
     if (d.openPrs?.length > 1) {
       comment(d, `several-${d.openPrs.map((p) => p.number).join('-')}`, `Several open PRs close this issue (${d.openPrs.map((p) => `#${p.number}`).join(', ')}). The pipeline follows the newest, #${d.pr.number}.`);

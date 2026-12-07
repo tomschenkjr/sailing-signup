@@ -114,6 +114,7 @@ test('S12: a linked PR closed without merging needs approval again, with a note'
   assert.equal(state(r, 2), 'needs-approval');
   assert.notEqual(r.decision.action, 'build');
   assert.match(comments(r, 2)[0], /@tomschenkjr PR #51 was closed without merging/);
+  assert.ok(removed(r, 2).includes('approved')); // so adding it again is a fresh approval
   // Re-approving after the close makes it buildable again.
   const again = planned(2, { events: [label('approved', 7)] });
   const r2 = decide(snap({ issues: [again], prs: [pr(51, [2], { state: 'CLOSED', closedAt: T(6) })] }));
@@ -224,6 +225,7 @@ test('approval only counts after the latest plan, and only from an approver', ()
   stale.comments = [bot('<!-- agent:planner -->\n### Plan', 1, 5)]; // plan revised at hour 5, after approval at 2
   stale.events = [label('approved', 2)];
   assert.equal(deriveIssue(stale, snap()).state, 'needs-approval');
+  assert.ok(removed(decide(snap({ issues: [stale] })), 2).includes('approved'));
   const byOther = planned(2, { events: [] });
   byOther.events = [label('approved', 3, 'someone')];
   assert.equal(deriveIssue(byOther, snap()).state, 'needs-approval');
@@ -258,4 +260,9 @@ test('--no-pick refreshes labels and status but never starts a build', () => {
   assert.equal(r.decision.action, 'wait');
   assert.ok(!added(r, 2).includes('state:building'));
   assert.ok(added(r, 2).includes('state:queued'));
+});
+
+test('a current approval is left alone', () => {
+  const r = decide(snap({ issues: [planned(2)] }));
+  assert.ok(!removed(r, 2).includes('approved'));
 });
