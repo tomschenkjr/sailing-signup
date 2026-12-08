@@ -17,7 +17,8 @@ building, what's queued, and what's waiting on a maintainer.
    Issues from people other than maintainers are planned only after a maintainer adds `accepted`.
 2. **A maintainer approves the plan** by adding `approved`. If the plan or the issue changes
    later, it needs approval again.
-3. **The builder agent** works through approved issues in milestone order, one at a time. It
+3. **The builder agent** works through approved issues in milestone order, one at a time. An
+   issue that isn't approved yet doesn't hold up approved work behind it. It
    opens a PR labelled `agent` whose description starts with `Closes #N`. A pipeline script tracks
    each issue's stage with one `state:` label (needs plan, needs approval, queued, building,
    in review, stuck); those labels are the script's, so don't set them by hand.

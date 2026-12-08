@@ -44,8 +44,8 @@ added by anyone else.
 2. **You answer in a comment.** That re-runs the planner on the issue, which updates its plan comment.
 3. **You read the plan and add `approved`.** That starts the builder if nothing else is running.
 4. **The builder works in order.**
-   - It takes the lowest open version milestone that still has work to do. A milestone whose remaining issues are all in review, on hold or stuck no longer holds up the next one.
-   - Within it, it picks the lowest-numbered issue you approved whose `depends-on` issues are closed. If others in that milestone still need a plan, answers or your approval, it waits and the status issue says which.
+   - It builds the lowest-numbered approved issue (whose `depends-on` issues are closed) in the lowest milestone that has one. Milestone order sets priority, not a gate: issues still waiting on a plan, answers or your approval don't hold up approved work in later milestones, and the status page lists what was skipped and why.
+   - A plan left unapproved for three days gets one comment asking you to approve it, put it on hold, close it, or move it to the next milestone (reply `yes`), so its release isn't stranded.
    - It labels the issue `state:building` and opens a PR labelled `agent` whose body starts with `Closes #N`. That line is how the pipeline links a PR to its issue.
 5. **QA reviews the PR** (automatically for `agent` and `agent-tests` PRs, and for PRs you open). It posts one QA comment, updated each round, and sets:
    - `qa:passed`: nothing must change; ready for you.
