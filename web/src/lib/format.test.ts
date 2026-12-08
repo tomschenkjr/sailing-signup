@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayName, fmtDay, fmtRange, fmtTime, signupsClosed } from './format';
+import { displayName, fmtDay, fmtRange, fmtTime, signupNotOpen, signupsClosed } from './format';
 
 // Sails are shown in Chicago time whatever the browser's zone.
 describe('format (Chicago time)', () => {
@@ -34,5 +34,18 @@ describe('signupsClosed (#60)', () => {
   it('is closed at and after the lock time', () => {
     expect(signupsClosed(locksAt, new Date('2026-12-10T15:00:00Z'))).toBe(true);
     expect(signupsClosed(locksAt, new Date('2026-12-11T00:00:00Z'))).toBe(true);
+  });
+});
+
+describe('signupNotOpen (#75)', () => {
+  const now = new Date('2026-12-08T12:00:00Z');
+  it('holds a passenger back until their window opens', () => {
+    expect(signupNotOpen('2026-12-22T12:00:00Z', now)).toBe(true);
+    expect(signupNotOpen('2026-12-08T12:00:00Z', now)).toBe(false);
+    expect(signupNotOpen('2026-12-01T12:00:00Z', now)).toBe(false);
+  });
+  it('treats a missing time as open', () => {
+    expect(signupNotOpen(null, now)).toBe(false);
+    expect(signupNotOpen(undefined, now)).toBe(false);
   });
 });

@@ -25,3 +25,7 @@ export const displayName = (m?: { full_name?: string | null; email?: string | nu
 export const signupsClosed = (locksAt: string, now: Date = new Date()) => new Date(locksAt).getTime() <= now.getTime();
 
 export const LOCK_CHOICES = [0, 1, 2, 3, 6, 12, 24, 48];
+
+/** #75: true while a passenger's signup window (from `my_signup_opens_at`) is still in the future. */
+export const signupNotOpen = (opensAt: string | null | undefined, now: Date = new Date()) =>
+  Boolean(opensAt) && new Date(opensAt!).getTime() > now.getTime();
