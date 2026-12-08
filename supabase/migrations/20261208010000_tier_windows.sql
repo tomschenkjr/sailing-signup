@@ -89,7 +89,6 @@ begin
 
   select coalesce(p_tier2_days, default_tier2_days), coalesce(p_tier3_days, default_tier3_days)
     into v_d2, v_d3 from settings limit 1;
-  if v_d2 is null or v_d3 is null then v_d2 := coalesce(p_tier2_days, 14); v_d3 := coalesce(p_tier3_days, 21); end if;
   if v_d2 not between 0 and 365 or v_d3 not between v_d2 and 365 then
     raise exception 'Tier 2 opens 0 to 365 days after posting, and tier 3 on or after that';
   end if;
@@ -227,6 +226,7 @@ revoke all on function
   from public, anon, authenticated;
 grant execute on function
   public.create_sail(text, timestamptz, timestamptz, text, text, text, int, uuid[], boolean, text[], int, text, int, int),
-  public.open_sail_to_all(uuid), public.set_default_tier_windows(int, int), public.my_signup_opens_at(uuid),
-  public._signup_opens_at(public.sails, uuid)
+  public.open_sail_to_all(uuid), public.set_default_tier_windows(int, int), public.my_signup_opens_at(uuid)
   to authenticated, service_role;
+-- Takes any user id, so passengers must not call it directly (it would reveal another member's tier).
+grant execute on function public._signup_opens_at(public.sails, uuid) to service_role;

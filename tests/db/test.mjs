@@ -751,7 +751,14 @@ await as('w3'); await expectErr(`select add_guest($1, 'Early guest')`, [tw], '#7
 await as('s1'); await q(`select add_guest($1, 'Captain tier guest')`, [tw]);
 assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and guest_name='Captain tier guest'`, [tw])).rows[0].c, 1, '#73 captains bypass the windows');
 // No waitlist before the window: fill the boat, then a tier 3 passenger still cannot queue.
+await q(`update sails set held_seats = 0 where id = $1`, [tw]);
+await q(`insert into signups (sail_id, host_user_id, guest_name, status, position, added_by)
+  select $1, $2, 'Filler ' || n, 'confirmed', 100 + n, $2 from generate_series(1, 12 - (select count(*)::int from signups where sail_id = $1 and status = 'confirmed') - 1) n`, [tw, ids.s1]);
+assertEq((await q(`select (select count(*) from sail_captains where sail_id=$1) + count(*) c from signups where sail_id=$1 and status='confirmed'`, [tw])).rows[0].c, 12, '#73 boat is full');
 await as('w3'); await expectErr(`select join_sail($1)`, [tw], '#73 no waitlist before the window opens');
+await as('w3'); await db.exec(`set role authenticated`);
+await expectErr(`select _signup_opens_at(s, $2) from sails s where id = $1`, [tw, ids.w1], '#73 passengers cannot call _signup_opens_at directly');
+await db.exec(`reset role`);
 await as('w3'); await expectErr(`select open_sail_to_all($1)`, [tw], '#73 passengers cannot open a sail to all');
 await db.exec(`set role authenticated`);
 const seenWin = (await q(`select count(*)::int c from sail_windows`)).rows[0].c;
