@@ -35,7 +35,7 @@ Every tool acts as the captain set in `CAPTAIN_EMAIL` (or `CAPTAIN_USER_ID`). Yo
 | Tool | What it does |
 |---|---|
 | `list_sails` | Upcoming sails (by default) with seat counts and the weather label. |
-| `get_sail` | Everything about one sail: captains, passengers with their preferences, guests, held seats, waitlist, bring list, messages and weather, plus `signups_close_at` and `lock_hours_before`. |
+| `get_sail` | Everything about one sail: captains, passengers with their preferences, guests, held seats, waitlist, bring list, messages and weather, plus `signups_close_at`, `lock_hours_before` and `tier_windows` (when tier 2 and tier 3 can sign up; absent means open to all). |
 | `get_sail_music` | Favourite music of everyone aboard a sail (members with a seat and the captains aboard; guests have no profile), for building its playlist. |
 | `list_accounts` | Member accounts, or only those waiting for approval. |
 | `list_announcements` | Recent announcements to all members, newest first, with ids for editing or deleting. |
@@ -44,8 +44,9 @@ Every tool acts as the captain set in `CAPTAIN_EMAIL` (or `CAPTAIN_USER_ID`). Yo
 
 | Tool | What it does |
 |---|---|
-| `create_sail` | Posts a new sail. By default it emails members who get sail alerts, puts all captains aboard and holds one seat. You can set the sail's guest limit and `lock_hours_before`, the hours before the start when passengers can no longer sign up (default 3; captains can always add people). The lock is set in a second step after the sail is created, so if it fails the sail still exists. |
+| `create_sail` | Posts a new sail. By default it emails members who get sail alerts, puts all captains aboard and holds one seat. You can set the sail's guest limit and `lock_hours_before`, the hours before the start when passengers can no longer sign up (default 3; captains can always add people). You can set `tier2_days` and `tier3_days` to change how many days after posting tiers 2 and 3 can sign up (defaults 14 and 21; a sail starting within the tier 3 window opens to all at once). The lock is set in a second step after the sail is created, so if it fails the sail still exists. |
 | `update_sail` | Changes a sail's title, time, special event, details, guest limit or `lock_hours_before`. Only the fields given change; `null` for `lock_hours_before` returns the sail to the default. |
+| `open_sail_to_all` | Opens a sail to every passenger now, ending the tier 2 and tier 3 waiting periods. Returns the sail's details. |
 | `cancel_sail` | Cancels a sail and emails everyone on it. |
 | `add_bring_item` | Adds an item to a sail's bring list (e.g. "Rosé", "Ice"). |
 

@@ -88,7 +88,7 @@ async function signupFor(sailId: string, person: string) {
 }
 
 async function sailDetail(sailId: string) {
-  const [sail, crew, signups, items, msgs, fc, all, opts, prefs, notes, events] = await Promise.all([
+  const [sail, crew, signups, items, msgs, fc, all, opts, prefs, notes, events, windows] = await Promise.all([
     admin.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
     admin.from('sail_captains').select('captain_id').eq('sail_id', sailId),
     admin.from('signups').select('*').eq('sail_id', sailId).order('position'),
@@ -100,6 +100,7 @@ async function sailDetail(sailId: string) {
     admin.from('profile_preferences').select('user_id, option_id'),
     admin.from('guest_details').select('signup_id, notes'),
     admin.from('event_types').select('name, description'),
+    admin.from('sail_windows').select('tier2_at, tier3_at').eq('sail_id', sailId).maybeSingle(),
   ]);
   if (!sail.data) throw new Error('Sail not found');
   const optLabel = new Map((opts.data ?? []).map((o) => [o.id, o.label]));
@@ -122,6 +123,8 @@ async function sailDetail(sailId: string) {
     event_description: (events.data ?? []).find((e) => e.name === s.event_tag)?.description ?? null,
     location: s.location, details: s.details, bring_note: s.bring_note, guest_limit: s.guest_limit,
     signups_close_at: s.locks_at, lock_hours_before: s.lock_hours_before,
+    // Captain-only: when signup opens for tier 2 and tier 3 passengers (tier 1 and captains: at posting). No row means open to all.
+    tier_windows: windows.data ? { tier2_opens_at: windows.data.tier2_at, tier3_opens_at: windows.data.tier3_at } : null,
     seats: { max_aboard: 12, captains: s.captain_count, held: s.held_seats, passenger_capacity: s.passenger_capacity,
       confirmed: s.confirmed_count, open: Math.max(0, s.passenger_capacity - s.confirmed_count), waitlist: s.waitlist_count },
     captains: (crew.data ?? []).map((r) => name(r.captain_id)),
@@ -210,6 +213,8 @@ server.registerTool('create_sail', {
     captains: z.array(z.string()).optional().describe('Emails or names of captains aboard; omit for all captains'),
     guest_limit: z.number().int().min(0).max(10).optional().describe('Guests each passenger can bring; omit for the captains\' default'),
     lock_hours_before: z.number().int().min(0).max(168).optional().describe('Hours before the start when passengers can no longer sign up (they can still drop out; captains can always add people); omit for the captains\' default (3)'),
+    tier2_days: z.number().int().min(0).max(365).optional().describe('Days after posting when tier 2 passengers can sign up; omit for the default (14)'),
+    tier3_days: z.number().int().min(0).max(365).optional().describe('Days after posting when tier 3 passengers can sign up (on or after tier 2); omit for the default (21). A sail starting before this opens to everyone at once'),
   },
 }, wrap(async (a) => {
   const start = new Date(a.starts_at);
@@ -221,6 +226,7 @@ server.registerTool('create_sail', {
     p_event_tag: a.event_tag ?? null, p_details: a.details ?? null, p_bring_note: null,
     p_held_seats: a.held_seats, p_captain_ids: captainIds, p_notify: a.notify, p_bring_items: a.bring_items ?? [],
     p_guest_limit: a.guest_limit ?? null, p_location: a.location ?? null,
+    p_tier2_days: a.tier2_days ?? null, p_tier3_days: a.tier3_days ?? null,
   });
   if (a.lock_hours_before !== undefined) await rpc('set_sail_lock_hours', { p_sail: id, p_hours: a.lock_hours_before });
   return sailDetail(id as string);
@@ -248,6 +254,11 @@ server.registerTool('update_sail', {
   if (a.lock_hours_before !== undefined) await rpc('set_sail_lock_hours', { p_sail: a.sail_id, p_hours: a.lock_hours_before });
   return sailDetail(a.sail_id);
 }));
+
+server.registerTool('open_sail_to_all', {
+  description: 'Open a sail to every passenger now, ending any early-access windows by tier. Captains can always sign up regardless.',
+  inputSchema: { sail_id: sailId },
+}, wrap(async ({ sail_id }) => { await rpc('open_sail_to_all', { p_sail: sail_id }); return sailDetail(sail_id); }));
 
 server.registerTool('cancel_sail', {
   description: 'Cancel a sail. Emails everyone on it.', inputSchema: { sail_id: sailId },

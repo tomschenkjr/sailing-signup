@@ -734,6 +734,58 @@ await signAs('p1', lk);
 assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [lk, ids.p1])).rows[0].c, 1, '#60 captains can change the default lock');
 await as('s1'); await q(`select set_default_lock_hours(3)`);
 
+// #73 tier signup windows: tier 1 at once, tier 2 after 14 days, tier 3 after 21; captains bypass.
+for (const n of ['w1', 'w2', 'w3', 'w4']) await mk(n);
+await as('s1');
+for (const n of ['w1', 'w2', 'w3', 'w4']) await q(`select approve_member($1, $2)`, [ids[n], { w1: 1, w2: 2, w3: 3, w4: 3 }[n]]);
+const tw = (await q(`select create_sail('Tier sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+const opensIn = async (who, sail) => { await as(who); return Math.round((await q(`select extract(epoch from my_signup_opens_at($1) - now())/86400 d`, [sail])).rows[0].d); };
+assertEq([await opensIn('w1', tw), await opensIn('w2', tw), await opensIn('w3', tw), await opensIn('s1', tw)], [0, 14, 21, 0], '#73 each tier gets its own opening time');
+await as('w3'); await expectErr(`select join_sail($1)`, [tw], '#73 tier 3 cannot join before day 21');
+await as('w2'); await expectErr(`select join_sail($1)`, [tw], '#73 tier 2 cannot join before day 14');
+await signAs('w1', tw);
+await as('w1'); await q(`select add_guest($1, 'Tier guest')`, [tw]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and host_user_id=$2`, [tw, ids.w1])).rows[0].c, 1, '#73 tier 1 joins and adds a guest at once');
+await as('w3'); await expectErr(`select add_guest($1, 'Early guest')`, [tw], '#73 guests follow the host window');
+await as('s1'); await q(`select add_guest($1, 'Captain tier guest')`, [tw]);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and guest_name='Captain tier guest'`, [tw])).rows[0].c, 1, '#73 captains bypass the windows');
+// No waitlist before the window: fill the boat, then a tier 3 passenger still cannot queue.
+await q(`update sails set held_seats = 0 where id = $1`, [tw]);
+await q(`insert into signups (sail_id, host_user_id, guest_name, status, position, added_by)
+  select $1, $2, 'Filler ' || n, 'confirmed', 100 + n, $2 from generate_series(1, 12 - (select count(*)::int from signups where sail_id = $1 and status = 'confirmed') - 1) n`, [tw, ids.s1]);
+assertEq((await q(`select (select count(*) from sail_captains where sail_id=$1) + count(*) c from signups where sail_id=$1 and status='confirmed'`, [tw])).rows[0].c, 12, '#73 boat is full');
+await as('w3'); await expectErr(`select join_sail($1)`, [tw], '#73 no waitlist before the window opens');
+await as('w3'); await db.exec(`set role authenticated`);
+await expectErr(`select _signup_opens_at(s, $2) from sails s where id = $1`, [tw, ids.w1], '#73 passengers cannot call _signup_opens_at directly');
+await db.exec(`reset role`);
+await as('w3'); await expectErr(`select open_sail_to_all($1)`, [tw], '#73 passengers cannot open a sail to all');
+await db.exec(`set role authenticated`);
+const seenWin = (await q(`select count(*)::int c from sail_windows`)).rows[0].c;
+await db.exec(`reset role`);
+assertEq(seenWin, 0, '#73 passengers cannot read windows');
+await as('s1'); await q(`select open_sail_to_all($1)`, [tw]);
+assertEq(await opensIn('w3', tw), 0, '#73 open_sail_to_all opens it for tier 3');
+await signAs('w3', tw);
+assertEq((await q(`select count(*)::int c from signups where sail_id=$1 and user_id=$2`, [tw, ids.w3])).rows[0].c, 1, '#73 tier 3 joins once opened');
+// Sails starting within 21 days open to all; a per-sail override and the defaults apply to new sails.
+await as('s1');
+const tn = (await q(`select create_sail('Near sail', now() + interval '20 days', now() + interval '20 days 3 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+assertEq(await opensIn('w4', tn), 0, '#73 a sail within 21 days opens to all');
+await as('s1');
+const to = (await q(`select create_sail('Override sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2, null, 2, 5) as id`, [[ids.s1]])).rows[0].id;
+assertEq([await opensIn('w2', to), await opensIn('w4', to)], [2, 5], '#73 create_sail overrides the windows');
+await as('s1'); await expectErr(`select create_sail('Bad', now() + interval '60 days', now() + interval '61 days', null, null, null, 1, null, false, null, 2, null, 9, 3)`, [], '#73 tier 3 cannot open before tier 2');
+await q(`select set_default_tier_windows(7, 10)`);
+await as('s1');
+const td = (await q(`select create_sail('Default sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+  null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+assertEq([await opensIn('w2', td), await opensIn('w4', td)], [7, 10], '#73 captains change the default windows');
+await as('s1'); await q(`select set_default_tier_windows(14, 21)`);
+await as('w3'); await expectErr(`select set_default_tier_windows(1, 2)`, [], '#73 passengers cannot change the defaults');
+
 // #63 profile setup
 {
   await mk('q1');
