@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { navigate } from '../lib/router';
-import { displayName, fmtDay, fmtRange, fmtStamp, signupsClosed } from '../lib/format';
+import { displayName, fmtDay, fmtRange, fmtStamp, signupsClosed, signupNotOpen } from '../lib/format';
 import type {
   Announcement, BringItem, EventType, Forecast, GuestDetail, Member, MemberTier, MusicCount, PreferenceOption, ProfilePreference, Sail, SailMusic, Signup,
 } from '../lib/types';
@@ -31,7 +31,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const [guestDraft, setGuestDraft] = useState<GuestDraft>({ name: '', notes: '' });
 
   const { data, error, setError, busy, act } = useLoader(async () => {
-    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music, faq, tiers, answers] = await Promise.all([
+    const [sail, crew, signups, members, items, msgs, fc, opts, prefs, notes, events, music, faq, tiers, answers, opensAt, windows] = await Promise.all([
       supabase.from('sail_summary').select('*').eq('id', sailId).maybeSingle(),
       supabase.from('sail_captains').select('captain_id').eq('sail_id', sailId),
       supabase.from('signups').select('*').eq('sail_id', sailId).order('position'),
@@ -48,6 +48,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
         .in('section', ['dock', 'wear']).in('anchor', ['meeting-spot', 'arrival', 'shoes', 'layers', 'sun']),
       supabase.from('member_tiers').select('user_id, tier'),               // #64: empty unless you're a captain
       supabase.from('profiles').select('id, sailing_experience, seasickness, dietary_note'),   // #63: captains see all; others only their own
+      supabase.rpc('my_signup_opens_at', { p_sail: sailId }),              // #75: a time only, never the tier
+      supabase.from('sail_windows').select('tier2_at, tier3_at').eq('sail_id', sailId).maybeSingle(),   // #75: captains only
     ]);
     if (sail.error) throw sail.error;
     if (faq.error || events.error) throw faq.error ?? events.error;
@@ -74,6 +76,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
       event: ((events.data ?? []) as EventType[]).find((event) => event.name === s?.event_tag),
       faq: (faq.data ?? []) as Pick<FaqQuestion, 'section' | 'anchor' | 'answer'>[],
       tiers: new Map(((tiers.data ?? []) as MemberTier[]).map((t) => [t.user_id, t.tier])),
+      opensAt: opensAt.error ? null : (opensAt.data as string | null),
+      windows: windows.data as { tier2_at: string; tier3_at: string } | null,
     };
   }, [sailId]);
 
@@ -92,6 +96,8 @@ export default function SailDetail({ sailId }: { sailId: string }) {
   const cancelled = s.status === 'cancelled';
   const past = new Date(s.ends_at) < new Date();
   const locked = !isCaptain && signupsClosed(s.locks_at);   // #60
+  const notOpenYet = !isCaptain && signupNotOpen(data.opensAt);   // #75
+  const heldBack = data.windows ? signupNotOpen(data.windows.tier3_at) : false;   // #75: captains: some tier still waiting
   const open = Math.max(0, s.passenger_capacity - s.confirmed_count);
   const availableToJoin = waitlist.length ? 0 : open;
   const groupSize = drafts.length + 1;
@@ -187,6 +193,11 @@ export default function SailDetail({ sailId }: { sailId: string }) {
               </div>
               <Button variant="secondary" disabled={busy} onClick={() => act(() => rpc('leave_sail', { p_sail: s.id }))}>Leave waitlist</Button>
             </>
+          ) : notOpenYet ? (
+            <div>
+              <h2>Opens for you on {fmtStamp(data.opensAt!)}</h2>
+              <p className="m0 small">You can’t sign up before then. We’ll email you when it opens.</p>
+            </div>
           ) : locked ? (
             <div>
               <h2>Sign-ups are closed.</h2>
@@ -423,7 +434,7 @@ export default function SailDetail({ sailId }: { sailId: string }) {
           {guests}
           <CaptainSailManagement sail={s} crew={data.crew} confirmed={confirmed} waitlist={waitlist}
             members={data.members} allMembers={data.allMembers} prefsByUser={data.prefsByUser} answers={data.answers} guestNotes={data.guestNotes} tiers={data.tiers}
-            me={me} busy={busy} act={act}>
+            me={me} busy={busy} act={act} windows={heldBack ? data.windows : null}>
             {weather}
             {bringList}
           </CaptainSailManagement>

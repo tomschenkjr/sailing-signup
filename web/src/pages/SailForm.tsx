@@ -33,6 +33,8 @@ export default function SailForm({ sailId }: { sailId?: string }) {
   const [guestLimit, setGuestLimit] = useState(2);
   const [savedLock, setSavedLock] = useState<number | null>(null);
   const [lockHours, setLockHours] = useState<number | null>(null);   // #60: null follows the captains' default
+  const [tier2Days, setTier2Days] = useState(14);   // #75: per-sail early-access windows, start from the defaults
+  const [tier3Days, setTier3Days] = useState(21);
   const [alertCount, setAlertCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,8 +46,12 @@ export default function SailForm({ sailId }: { sailId?: string }) {
       supabase.from('sails').select('location').eq('created_by', profile?.id ?? '').not('location', 'is', null)
         .order('created_at', { ascending: false }).limit(1).maybeSingle()
         .then(({ data }) => setLocation((prev) => prev || (data?.location as string | undefined) || DEFAULT_LOCATION));
-      supabase.from('settings').select('default_guest_limit').maybeSingle()
-        .then(({ data }) => { if (data) setGuestLimit(data.default_guest_limit as number); });
+      supabase.from('settings').select('default_guest_limit, default_tier2_days, default_tier3_days').maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setGuestLimit(data.default_guest_limit as number);
+          setTier2Days(data.default_tier2_days as number); setTier3Days(data.default_tier3_days as number);
+        });
       // #21: who will get the new-sail email (captains can read all profiles)
       supabase.from('profiles').select('id', { count: 'exact', head: true })
         .eq('status', 'approved').eq('notify_new_sails', true).neq('id', profile?.id ?? '')
@@ -113,6 +119,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
           p_title: title, p_starts_at: new Date(start).toISOString(), p_ends_at: endIso(),
           p_event_tag: tag || null, p_details: details || null, p_bring_note: null,
           p_held_seats: held, p_captain_ids: [...aboard], p_notify: notify, p_bring_items: chips, p_guest_limit: guestLimit,
+          p_tier2_days: tier2Days, p_tier3_days: tier3Days,
         });
         if (lockHours !== null) await rpc('set_sail_lock_hours', { p_sail: id, p_hours: lockHours });
         navigate(`/sail/${id}`);
@@ -227,6 +234,20 @@ export default function SailForm({ sailId }: { sailId?: string }) {
       </Section>
 
       {!editing && (
+        <Section title="Early access">
+          <p className="muted small m0">Tier 1 and captains can sign up now. Passengers in other tiers wait. A sail starting before tier 3 opens is open to everyone at once.</p>
+          <FormField label="Tier 2 can sign up (days after posting)">
+            {(control) => <input {...control} type="number" inputMode="numeric" min={0} max={365} value={tier2Days}
+              onChange={(e) => setTier2Days(Number(e.target.value))} />}
+          </FormField>
+          <FormField label="Tier 3 can sign up (days after posting)" hint="On or after the tier 2 day.">
+            {(control) => <input {...control} type="number" inputMode="numeric" min={tier2Days} max={365} value={tier3Days}
+              onChange={(e) => setTier3Days(Number(e.target.value))} />}
+          </FormField>
+        </Section>
+      )}
+
+      {!editing && (
         <Section title="Announce this sail">
           <ToggleSwitch checked={notify} onChange={(event) => setNotify(event.target.checked)}>{announceLabel}</ToggleSwitch>
           <p className="muted small m0">
@@ -236,7 +257,7 @@ export default function SailForm({ sailId }: { sailId?: string }) {
       )}
 
       {error && <p className="error-text" role="alert">{error}</p>}
-      <Button type="submit" busy={busy} disabled={passengerSeats < 0 || !start} className="captain-submit">
+      <Button type="submit" busy={busy} disabled={passengerSeats < 0 || !start || (!editing && tier3Days < tier2Days)} className="captain-submit">
         {editing ? 'Save changes' : notify ? `Post sail and ${announceLabel.toLowerCase()}` : 'Post sail quietly'}
       </Button>
     </form>

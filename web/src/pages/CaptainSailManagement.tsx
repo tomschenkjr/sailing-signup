@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Section } from '../components';
-import { displayName, fmtDay } from '../lib/format';
+import { displayName, fmtDay, fmtStamp } from '../lib/format';
 import { rpc } from '../lib/supabase';
 import type { Member, Profile, Sail, Signup } from '../lib/types';
 import { Button, FormField } from '../ui/controls';
@@ -25,11 +25,12 @@ interface CaptainSailManagementProps {
   me: string;
   busy: boolean;
   act: (run: () => Promise<unknown>) => Promise<void>;
+  windows: { tier2_at: string; tier3_at: string } | null;   // #75: set only while some passengers still wait
   children: ReactNode;
 }
 
 export default function CaptainSailManagement({
-  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, answers, guestNotes, tiers, me, busy, act, children,
+  sail, crew, confirmed, waitlist, members, allMembers, prefsByUser, answers, guestNotes, tiers, me, busy, act, windows, children,
 }: CaptainSailManagementProps) {
   const [fillWith, setFillWith] = useState('');
   const [addCaptain, setAddCaptain] = useState('');
@@ -207,6 +208,19 @@ export default function CaptainSailManagement({
       </div>
 
       <div className="captain-management-side">
+        {windows && !cancelled && (
+          <div className="captain-windows-card">
+            <Section title="Early access">
+              <p className="muted small m0">
+                Tier 1 and captains can sign up now. Tier 2 opens {fmtStamp(windows.tier2_at)}; tier 3 opens {fmtStamp(windows.tier3_at)}.
+              </p>
+              <Button variant="secondary" disabled={busy}
+                onClick={() => confirm('Open this sail to every passenger now?') && void act(() => rpc('open_sail_to_all', { p_sail: sail.id }))}>
+                Open to all now
+              </Button>
+            </Section>
+          </div>
+        )}
         {headsUp.length > 0 && <div className="captain-heads-up"><strong>Heads up:</strong> {headsUp.join(' · ')}</div>}
         <div className="captain-crew-card">
           <Section title="Captains" right={<span className="muted small">{crew.length}</span>}>
