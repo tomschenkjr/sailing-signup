@@ -58,7 +58,7 @@ added by anyone else.
 
 6. **You review and approve.** Agent PRs have auto-merge enabled, so approving one merges it automatically once the required checks (`test`, `build`) pass. Only approve after reading it. A push after approval dismisses the approval, so approve again. Merging starts a fresh `workflow_dispatch` run (no PR context, so commands aren't blocked) that picks the next issue. Until you merge or close the PR, the builder waits.
 
-## The pipeline and its status issue
+## The pipeline and its status page
 
 What to build next is decided by a plain script, not the model: `.github/agents/pipeline/`
 (`core.mjs` decides, `github.mjs` reads and writes GitHub, `run.mjs` runs it). Every run:
@@ -87,9 +87,10 @@ small *Agent - pipeline trigger* workflow starts a check. QA verdicts and fix ru
 3. **Posts notices once,** @-mentioning approvers: an issue got stuck, a PR closed without merging
    (the issue needs approval again), or a milestone move is proposed (below).
 4. **Picks at most one issue** to build (one ready PR at a time; drafts and `on-hold` PRs don't count).
-5. **Rewrites the pinned "Agent status" issue:** what's waiting on you, building, in review, queued
-   in order, on hold, and milestones ready to release. Editing it notifies nobody. If its time is
-   more than two hours old, the schedule has stopped.
+5. **Publishes the [Agent status](https://github.com/tomschenkjr/sailing-signup/wiki/Agent-status) wiki page:** what's waiting on you, building,
+   in review, queued in order, on hold, and milestones ready to release. The page is only rewritten
+   when something on it changes, so its history stays readable; the hourly checks themselves are in
+   the Actions tab, and the daily Project update says if they've stopped.
 
 The scenarios it must handle are tests: `node --test tests/agents/pipeline.test.mjs`.
 
@@ -98,6 +99,41 @@ the pipeline comments on each one proposing a move to the next milestone, so the
 Move it in the sidebar, or reply `yes` and the planner moves it. It asks once per milestone. In its
 daily sweep the planner also flags work that's bigger than its milestone's bump; it never renumbers
 milestones.
+
+## Project status update
+
+Every morning (7:17 AM Chicago) *Agent - project status update* posts a status update to the
+GitHub Project **Sailing Signup agents** (set `AGENT_PROJECT_TITLE` to use another), marked
+On track, At risk or Off track. It covers:
+
+1. **Shipped** since the last update: merged PRs and releases. If nothing, the last shipment and when.
+2. **Blocked or stuck**, each with why and what to do: plans awaiting approval, unanswered questions,
+   PRs awaiting review, stuck issues, workflows failing on `main`, a pipeline that stopped running.
+3. **Code coverage** by area, with the change since the last update (from the Quality reports).
+4. **Code quality and security:** open CodeQL security and quality alerts, and Dependabot alerts.
+
+**Off track:** a workflow failing on `main`, the pipeline not run for two hours, or a high or critical
+security alert. **At risk:** a stuck issue, a plan waiting more than two days, or any other open
+security alert. Otherwise on track.
+
+**Setup:** GitHub's workflow token can't reach a personal account's Projects or push to a wiki, so
+create a classic personal access token with the scopes `project`, `public_repo` (the wiki) and
+`security_events` (Dependabot alerts), and save it as the repo secret **`PROJECT_TOKEN`**. Without
+it, the status page and the Project update are skipped with a notice. Run the update with *dry run*
+ticked to see it in the run log without posting it.
+
+## The wiki
+
+Issues are for work; documentation, status pages and reports go in the
+[wiki]({W}). Pages are written two ways, both with `PROJECT_TOKEN`:
+
+- **Agent status** is written by the pipeline (`.github/agents/publish-wiki.sh`).
+- **Everything else** is kept in the repository's `wiki/` folder, so it's reviewed like code, and
+  the *Wiki sync* workflow publishes it when it changes on `main`. Edit those pages in `wiki/`, not
+  in the wiki's web editor: the next sync overwrites web edits.
+
+The wiki must be turned on (Settings → General → Features) and have a first page created by hand
+before anything can push to it.
 
 ## Labels
 
@@ -109,7 +145,6 @@ milestones.
 | `more info needed` | planner | Waiting on answers; not in a milestone |
 | `state:*` | pipeline | Where the issue is; see the table above. Don't set these by hand |
 | `retry` | you | Let the builder try a stuck issue again. The pipeline removes it |
-| `agent-status` | pipeline | The pinned status issue |
 | `agent` | builder | PR opened by the builder. While one is open and ready, the builder waits |
 | `agent-tests` | test agent | Tests-only PR. Doesn't block the builder; one open at a time |
 | `qa:passed` / `qa:changes-requested` / `qa:needs-tom` | QA agent | Latest QA verdict on a PR |
@@ -142,10 +177,10 @@ When the numbers settle, we can turn patch coverage into a required check.
   - move an issue to another milestone yourself, and comment why so the planner keeps it; or
   - comment "move this to v0.7.0" and the planner will re-plan.
 - **Pause something:** add `on-hold` to an issue or PR. The queue moves on without it. Remove the label to put it back in line.
-- **Rush something:** add `expedite` (and `approved`) to an issue. The builder takes it next, after any ready agent PR already open. An unapproved expedite issue shows on the status issue.
+- **Rush something:** add `expedite` (and `approved`) to an issue. The builder takes it next, after any ready agent PR already open. An unapproved expedite issue shows on the status page.
 - **Keep the agents off an issue:** add `no-agent`.
 - **A build that produced nothing** fails its run and comments on the issue. The next check retries it once; a second miss marks it `state:stuck` and @-mentions you. Fix the cause, then add `retry`.
-- **Dry run:** run *Agent - build next issue* with mode `dry-run`, or set the repo variable `AGENT_PIPELINE_DRY_RUN=true` to make every run a dry run. Nothing changes except the status issue, which lists what a real run would have done.
+- **Dry run:** run *Agent - build next issue* with mode `dry-run`, or set the repo variable `AGENT_PIPELINE_DRY_RUN=true` to make every run a dry run. Nothing changes except the status page, which lists what a real run would have done.
 - **Ask QA to review any PR:** run *Agent - QA review* with the PR number.
 - **Send a PR back to the builder yourself:** run *Agent - build next issue* with mode `fix` and the PR number.
 - **Point the test agent at something:** run *Agent - add tests* with a focus, e.g. `update_guest` or `web/src/pages/SailCalendar.tsx`.

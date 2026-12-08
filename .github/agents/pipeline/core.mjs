@@ -24,7 +24,6 @@ export const LABELS = {
   retry: ['0E8A16', 'Approver: let the builder try a stuck issue again'],
   'on-hold': ['6A737D', 'Paused by a maintainer. Agents skip it'],
   expedite: ['D93F0B', 'Build next, ahead of milestone order. Still needs approved'],
-  'agent-status': ['EDEDED', 'The pinned agent status issue'],
 };
 // Labels the old picker set; the pipeline removes them once state labels take over.
 const LEGACY = ['in progress', 'builder-stuck'];
@@ -252,10 +251,13 @@ function statusBody(snap, derived, decision, versioned) {
   const section = (title, items) => [`### ${title}`, items.length ? items.join('\n') : '_None_', ''];
   const releasable = versioned.filter((m) => m.openIssues === 0 && m.closedIssues > 0);
   return [
-    '<!-- agent:status -->',
-    `**Last check:** ${chicago(snap.now)} (Chicago). **Decision:** ${decision.reason}`,
+    '# Agent status',
     '',
-    'Updated by every builder pick. If the time above is more than two hours old, the schedule has stopped.',
+    `**Updated:** ${chicago(snap.now)} (Chicago)`,
+    '',
+    `**Decision:** ${decision.reason}`,
+    '',
+    '_Written by the agent pipeline whenever anything below changes; the hourly checks themselves are in the Actions tab. Don\'t edit this page by hand: the next change overwrites it._',
     '',
     ...section('Waiting on you', waiting),
     ...section('Building', of((d) => d.state === 'building').map((d) => line(d))),

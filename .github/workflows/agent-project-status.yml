@@ -1,0 +1,62 @@
+# Posts a daily status update to the GitHub Project that tracks agent work: what shipped, what's
+# blocked and how to unblock it, coverage changes, and open code-scanning and Dependabot alerts.
+# Needs the secret PROJECT_TOKEN: a classic personal access token with the `project` scope (and
+# `security_events` to read Dependabot alerts). The workflow token can't reach a user's Projects.
+# Script: .github/agents/pipeline/project-status.mjs. Setup: docs/agents.md.
+name: Agent - project status update
+
+on:
+  schedule:
+    - cron: "17 13 * * *"     # daily, 7:17 AM Chicago (8:17 in summer)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Write the update to the run summary only; don't post it"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read             # workflow runs on main and the quality-report artifacts
+  security-events: read     # CodeQL alerts
+
+concurrency:
+  group: agent-project-status
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the project token
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          if [ "$HAS_TOKEN" != true ] && [ "$DRY" != true ]; then
+            echo "::notice::Add the PROJECT_TOKEN secret to post project status updates (see docs/agents.md)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.skip != 'true'
+        with:
+          sparse-checkout: .github/agents
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.skip != 'true'
+        with:
+          node-version: 22
+      - if: steps.token.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
+          AGENT_PROJECT_TITLE: ${{ vars.AGENT_PROJECT_TITLE || 'Sailing Signup agents' }}
+          AGENT_PROJECT_OWNER: ${{ vars.AGENT_PROJECT_OWNER }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node .github/agents/pipeline/project-status.mjs $DRY

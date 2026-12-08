@@ -21,13 +21,17 @@ From the repository root, start the dev server with `(cd web && npm ci && npm ru
 node tests/weather/verdict.test.mjs
 node tests/music/providers.test.mjs
 node --test tests/notifications/email.test.mjs
-node --test tests/agents/pipeline.test.mjs
+node --test tests/agents/pipeline.test.mjs tests/agents/project-status.test.mjs
 (cd mcp && npm ci && npm run build)
 ```
 
 Put web unit tests next to the code as `web/src/**/<name>.test.ts` (Vitest). The [Quality workflow](.github/workflows/quality.yml) reports coverage and patch coverage on every PR; new logic should be covered by a test. See [docs/agents.md](docs/agents.md#quality-tools).
 
 The [web workflow](.github/workflows/deploy.yml) runs the builds and checks on PRs and publishes from `main`. The [Supabase workflow](.github/workflows/supabase.yml) applies migrations and deploys functions separately. Account for both deployment orders when changing a web-to-backend contract. Record any required sequence and dashboard work in the PR.
+
+## Issues and the wiki
+
+Issues are for work: something to plan, build, fix or decide. Documentation, status pages, reports and logs go in the [wiki](https://github.com/tomschenkjr/sailing-signup/wiki), not in issues. Write wiki pages as Markdown in the repository's `wiki/` folder; the Wiki sync workflow publishes them when they change on `main`. Don't open an issue to hold documentation or a running status, and don't edit published pages in the wiki's web editor. Docs that change with the code (this file, `README.md`, `CONTRIBUTING.md`, `docs/`) stay in the repository. The pipeline's Agent status page is the one page written directly; see [docs/agents.md](docs/agents.md#the-wiki).
 
 ## Database, Auth, and integrations
 
