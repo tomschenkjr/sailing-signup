@@ -7,10 +7,7 @@
 // (default "<repo name> agents"), AGENT_PROJECT_OWNER (default the repo owner).
 // The update covers: what shipped since the last update, what's blocked and how to unblock it,
 // coverage changes, and open code-scanning and Dependabot alerts. `compose` is pure and tested.
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 import { decide } from './core.mjs';
 import { download, fetchSnapshot, graphql, rest } from './github.mjs';
 
@@ -156,9 +153,31 @@ async function qualityReport(repo, runId) {
   const arts = await rest('GET', `/repos/${repo}/actions/runs/${runId}/artifacts`);
   const a = arts.artifacts.find((x) => x.name === 'quality-report' && !x.expired);
   if (!a) return null;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-'));
-  fs.writeFileSync(path.join(dir, 'r.zip'), await download(`/repos/${repo}/actions/artifacts/${a.id}/zip`));
-  return JSON.parse(execFileSync('unzip', ['-p', path.join(dir, 'r.zip'), 'quality-report.json']).toString());
+  const zip = await download(`/repos/${repo}/actions/artifacts/${a.id}/zip`);
+  const file = readZipEntry(zip, 'quality-report.json');
+  return file ? JSON.parse(file.toString('utf8')) : null;
+}
+
+/** Reads one file out of a zip held in memory (stored or deflated entries): no temp files, no unzip. */
+export function readZipEntry(zip, name) {
+  const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) throw new Error('Not a zip file');
+  let at = zip.readUInt32LE(eocd + 16);
+  for (let i = 0, n = zip.readUInt16LE(eocd + 10); i < n; i++) {
+    if (zip.readUInt32LE(at) !== 0x02014b50) throw new Error('Bad zip directory');
+    const method = zip.readUInt16LE(at + 10), size = zip.readUInt32LE(at + 20);
+    const nameLen = zip.readUInt16LE(at + 28), extra = zip.readUInt16LE(at + 30), comment = zip.readUInt16LE(at + 32);
+    const local = zip.readUInt32LE(at + 42);
+    if (zip.toString('utf8', at + 46, at + 46 + nameLen) === name) {
+      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      const data = zip.subarray(start, start + size);
+      if (method === 0) return data;
+      if (method === 8) return zlib.inflateRawSync(data);
+      throw new Error(`Unsupported zip compression ${method}`);
+    }
+    at += 46 + nameLen + extra + comment;
+  }
+  return null;
 }
 
 async function main() {
@@ -211,8 +230,9 @@ async function main() {
     failingOnMain, statusCheckedAt: statusIssue ? (await rest('GET', `/repos/${repo}/issues/${statusIssue.number}`)).updated_at : null,
     coverage, codeql, dependabot,
   });
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${status}**${dry ? ' (dry run, not posted)' : ''}\n\n${body}\n`);
-  if (dry) { console.log(status); console.log(body); return; }
+  // The update is printed to the run log, not written to files: it holds text read from GitHub.
+  console.log(`${status}${dry ? ' (dry run, not posted)' : ''}\n\n${body}`);
+  if (dry) return;
   await graphql(POST_UPDATE, { id: project.id, body, status, start: now.slice(0, 10) }, { token: projectToken });
   console.error(`Posted a ${status} status update to project #${project.number}.`);
 }

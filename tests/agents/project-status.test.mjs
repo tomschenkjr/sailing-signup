@@ -77,3 +77,14 @@ test('alerts: high security alerts are off track, others at risk; quality alerts
 test('unreadable CodeQL alerts are reported, not shown as none', () => {
   assert.match(compose(base({ codeql: null })).body, /CodeQL alerts:\*\* couldn't read them/);
 });
+
+test('readZipEntry reads a deflated or stored file from a zip in memory', async () => {
+  const { readZipEntry } = await import('../../.github/agents/pipeline/project-status.mjs');
+  const deflated = Buffer.from('UEsDBAoAAgAAACmUh10gMDo2BgAAAAYAAAAJABwAb3RoZXIudHh0VVQJAANNUBdrTVAXa3V4CwABBAAAAAAEAAAAAGhlbGxvClBLAwQUAAIACAAplIddPVpKbCgAAAAwAAAAEwAcAHF1YWxpdHktcmVwb3J0Lmpzb25VVAkAA01QF2tNUBdrdXgLAAEEAAAAAAQAAAAAq1ZKLEpNLFayqlYqT00CUQXJJUpWxnomtbU6SkUFyXAhSyM9s9paAFBLAQIeAwoAAgAAACmUh10gMDo2BgAAAAYAAAAJABgAAAAAAAEAAACkgQAAAABvdGhlci50eHRVVAUAA01QF2t1eAsAAQQAAAAABAAAAABQSwECHgMUAAIACAAplIddPVpKbCgAAAAwAAAAEwAYAAAAAAABAAAApIFJAAAAcXVhbGl0eS1yZXBvcnQuanNvblVUBQADTVAXa3V4CwABBAAAAAAEAAAAAFBLBQYAAAAAAgACAKgAAAC+AAAAAAA=', 'base64');
+  const stored = Buffer.from('UEsDBAoAAAAAACmUh109WkpsMAAAADAAAAATABwAcXVhbGl0eS1yZXBvcnQuanNvblVUCQADTVAXa01QF2t1eAsAAQQAAAAABAAAAAB7ImFyZWFzIjp7IndlYiI6eyJwY3QiOjMuNH19LCJycGMiOnsicGN0Ijo5Mi42fX1QSwECHgMKAAAAAAAplIddPVpKbDAAAAAwAAAAEwAYAAAAAAAAAAAApIEAAAAAcXVhbGl0eS1yZXBvcnQuanNvblVUBQADTVAXa3V4CwABBAAAAAAEAAAAAFBLBQYAAAAAAQABAFkAAAB9AAAAAAA=', 'base64');
+  for (const zip of [deflated, stored]) {
+    assert.deepEqual(JSON.parse(readZipEntry(zip, 'quality-report.json').toString()), { areas: { web: { pct: 3.4 } }, rpc: { pct: 92.6 } });
+  }
+  assert.equal(readZipEntry(deflated, 'missing.json'), null);
+  assert.throws(() => readZipEntry(Buffer.from('not a zip'), 'x'), /Not a zip/);
+});
