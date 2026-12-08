@@ -1,6 +1,6 @@
 # Builder agent: builds the next issue in the agent pipeline and opens a PR.
 # The pipeline (.github/agents/pipeline/) reads GitHub on every run, records each issue's state as a
-# `state:` label, refreshes the pinned "Agent status" issue, and picks at most one issue to build.
+# `state:` label, publishes the "Agent status" wiki page, and picks at most one issue to build.
 # Every run does that same check. Events (an approver's label change, a PR merged or closed) reach
 # it through agent-trigger.yml, which dispatches a run here; so every run in the concurrency group
 # below is a real check, and a newer pending run replacing an older one loses nothing.
@@ -55,7 +55,16 @@ jobs:
           AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
           # Set the repo variable AGENT_PIPELINE_DRY_RUN=true to make every run a dry run.
           DRY: ${{ (inputs.mode == 'dry-run' || vars.AGENT_PIPELINE_DRY_RUN == 'true') && '--dry-run' || '' }}
-        run: node .github/agents/pipeline/run.mjs $DRY
+        run: node .github/agents/pipeline/run.mjs $DRY > status.md
+      - name: Publish the status page to the wiki
+        env:
+          WIKI_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          IGNORE_PREFIX: "**Updated:**"
+          MESSAGE: "Agent status: ${{ steps.next.outputs.action }}"
+        run: |
+          if [ -z "$WIKI_TOKEN" ]; then echo "::warning::Add the PROJECT_TOKEN secret to publish the status page to the wiki."; exit 0; fi
+          .github/agents/publish-wiki.sh status.md:Agent-status.md
 
   build:
     needs: pick
@@ -144,7 +153,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           AGENT_APPROVERS: ${{ vars.AGENT_APPROVERS }}
-        run: node .github/agents/pipeline/run.mjs --no-pick
+        run: node .github/agents/pipeline/run.mjs --no-pick > status.md
+      - name: Publish the status page to the wiki
+        env:
+          WIKI_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          IGNORE_PREFIX: "**Updated:**"
+          MESSAGE: "Agent status after a build"
+        run: |
+          if [ -z "$WIKI_TOKEN" ]; then echo "::warning::Add the PROJECT_TOKEN secret to publish the status page to the wiki."; exit 0; fi
+          .github/agents/publish-wiki.sh status.md:Agent-status.md
 
   fix:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'fix'

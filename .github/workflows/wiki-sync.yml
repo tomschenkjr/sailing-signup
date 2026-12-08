@@ -1,0 +1,40 @@
+# Publishes the Markdown pages in wiki/ to the repository's GitHub wiki when they change on main.
+# Documentation lives in the wiki; its source lives here so changes go through review like code.
+# Pages are added or replaced, never deleted; edits made in the wiki's web editor are overwritten
+# the next time their page changes here. The pipeline's "Agent status" page is written separately.
+# Needs the secret PROJECT_TOKEN (classic, with public_repo): the workflow token can't push to a wiki.
+name: Wiki sync
+
+on:
+  push:
+    branches: [main]
+    paths: ["wiki/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            wiki
+            .github/agents
+          persist-credentials: false
+      - env:
+          WIKI_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO: ${{ github.repository }}
+          MESSAGE: "Sync from ${{ github.sha }}"
+        run: |
+          if [ -z "$WIKI_TOKEN" ]; then echo "::warning::Add the PROJECT_TOKEN secret to publish the wiki."; exit 0; fi
+          pages=()
+          for f in wiki/*.md; do pages+=("$f:$(basename "$f")"); done
+          .github/agents/publish-wiki.sh "${pages[@]}"

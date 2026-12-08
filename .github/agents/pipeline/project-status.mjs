@@ -200,7 +200,7 @@ async function main() {
   const releases = (await rest('GET', `/repos/${repo}/releases?per_page=10`)).filter((r) => r.published_at > cutoff)
     .map((r) => ({ tag: r.tag_name, publishedAt: r.published_at, url: r.html_url }));
 
-  const { snapshot, statusIssue } = await fetchSnapshot({ repo, approvers, now });
+  const { snapshot } = await fetchSnapshot({ repo, approvers, now });
   const pipeline = decide(snapshot); // pure: nothing is applied, but the reason is what a pick would say
 
   const runs = (await rest('GET', `/repos/${repo}/actions/runs?branch=main&event=push&per_page=50`)).workflow_runs;
@@ -227,7 +227,7 @@ async function main() {
 
   const { status, body } = compose({
     now, since, merged, lastShipment: mergedAll[0] ?? null, releases, pipeline, prs: snapshot.prs,
-    failingOnMain, statusCheckedAt: statusIssue ? (await rest('GET', `/repos/${repo}/issues/${statusIssue.number}`)).updated_at : null,
+    failingOnMain, statusCheckedAt: (await rest('GET', `/repos/${repo}/actions/workflows/agent-build.yml/runs?status=completed&per_page=1`)).workflow_runs[0]?.created_at ?? null,
     coverage, codeql, dependabot,
   });
   // The update is printed to the run log, not written to files: it holds text read from GitHub.

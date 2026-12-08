@@ -1,5 +1,5 @@
 // GitHub I/O for the agent pipeline: read one snapshot (GraphQL, one paged query), apply the
-// decision's actions (REST). The decision logic itself lives in core.mjs and touches no network.
+// decision's actions (REST). The status page goes to the wiki from the workflow (see agent-build.yml). The decision logic itself lives in core.mjs and touches no network.
 import { LABELS } from './core.mjs';
 
 const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
@@ -88,6 +88,7 @@ export function normalize({ issueNodes, repo, approvers, now }) {
     author: who(p.author).login, labels: p.labels.nodes.map((l) => l.name), closes: p.closingIssuesReferences.nodes.map((i) => i.number),
   }));
   const milestones = repo.milestones.nodes.map((m) => ({ number: m.number, title: m.title, openIssues: m.open.totalCount, closedIssues: m.closed.totalCount }));
+  // The retired status issue (label agent-status) stays out of the pipeline if it's ever reopened.
   const statusIssue = issues.find((i) => i.labels.includes('agent-status')) ?? null;
   return {
     snapshot: { now, approvers, issues: issues.filter((i) => i !== statusIssue), prs, milestones },
@@ -129,20 +130,4 @@ export async function apply({ repo, actions, existingLabels, log = console.error
       log(`#${a.issue}: commented`);
     }
   }
-}
-
-/** Creates or rewrites the pinned "Agent status" issue. Editing a body notifies nobody. */
-export async function writeStatus({ repo, statusIssue, body, existingLabels }) {
-  if (!existingLabels.includes('agent-status')) {
-    const [color, description] = LABELS['agent-status'];
-    await rest('POST', `/repos/${repo}/labels`, { name: 'agent-status', color, description }).catch((e) => { if (e.status !== 422) throw e; });
-  }
-  if (statusIssue) {
-    await rest('PATCH', `/repos/${repo}/issues/${statusIssue.number}`, { body });
-    return statusIssue.number;
-  }
-  const created = await rest('POST', `/repos/${repo}/issues`, { title: 'Agent status', body, labels: ['agent-status'] });
-  await graphql('mutation($id: ID!) { pinIssue(input: { issueId: $id }) { issue { number } } }', { id: created.node_id })
-    .catch((e) => console.error(`Couldn't pin the status issue (pin it by hand): ${e.message}`));
-  return created.number;
 }
