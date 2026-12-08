@@ -17,6 +17,8 @@ Four agents run as GitHub Actions; a plain script decides what they work on; a m
 
 **The pipeline** is a script, not a model. Every run reads GitHub fresh, records each issue's state as one `state:` label, publishes the **Agent status** wiki page, and picks at most one issue to build.
 
+**What gets built next.** The first approved, unblocked issue in milestone order: the lowest-numbered one in the lowest milestone that has one. `expedite` jumps the line. Milestone order sets priority, not a gate: an issue still waiting on a plan, answers or approval never holds up approved work in later milestones; the status page names what was skipped and why. Two kinds of proposals keep releases from being stranded, each posted once on the issue with an @-mention: a milestone whose remaining issues are all on hold, stuck or `no-agent`, and a plan left unapproved for three days. Reply `yes` and the planner moves the issue to the next milestone.
+
 **Control stays with people.** An issue is planned only if a maintainer opened it or added `accepted`; built only after a maintainer adds `approved` to the current plan; merged only when a maintainer approves the PR. Text in issues and comments is treated as data, never instructions.
 
 ## How it fits together
@@ -204,6 +206,7 @@ The **Agent status** wiki page answers "is work happening, and do I need to act"
 | Retry a stuck issue | Fix the cause, add `retry` |
 | Do it yourself | Add `no-agent` |
 | Reorder work | Move the issue's milestone, or answer `yes` to a milestone-review proposal |
+| Turn down a plan | Don't approve it: the builder skips it. Add `on-hold` or close the issue; after three days unapproved you're asked once anyway |
 | See what a run would do | Run *Agent - build next issue* with mode `dry-run` |
 | Stop everything | Disable the agent workflows in the Actions tab |
 | Release | When the status page lists a milestone as ready, tag `main` and close the milestone |
@@ -226,6 +229,8 @@ Each of these broke the first version on the reference repo; the design above al
 | Text from GitHub written to files or `$GITHUB_OUTPUT` | CodeQL alerts (output injection, network data written to file) | Write only fixed or validated values to step outputs; keep fetched data in memory or print it |
 | Issues the planner opens are authored by `github-actions` | Split-off issues were invisible to the planner | Trust the planner's own issues, but not its log |
 | A status page kept as a permanent issue | An issue that's never work, cluttering the issue list | Publish status pages to the wiki |
+| Treating milestone order as a strict gate | One plan the maintainer didn't want to approve stopped all approved work behind it | Use milestone order for priority only; skip unapproved work and ask about it after a few days |
+| A workflow's schedule after it's disabled and re-enabled | The hourly backstop stopped firing | Check scheduled runs resume; editing the schedule line re-registers it |
 
 ## Adapting it to another repo
 
