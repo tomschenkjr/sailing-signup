@@ -244,6 +244,9 @@ Each of these broke the first version on the reference repo; the design above al
 | A status page kept as a permanent issue | An issue that's never work, cluttering the issue list | Publish status pages to the wiki |
 | Treating milestone order as a strict gate | One plan the maintainer didn't want to approve stopped all approved work behind it | Use milestone order for priority only; skip unapproved work and ask about it after a few days |
 | A workflow's schedule after it's disabled and re-enabled | The hourly backstop stopped firing | Check scheduled runs resume; editing the schedule line re-registers it |
+| A repo variable set to `false` instead of deleted | Looked like dry-run mode was still on | Only the exact value `true` turns it on; the change applies from the next run |
+| Editing a PR branch after the PR merged | Doc changes never reached `main` | Check a PR is still open before adding to it; otherwise open a new one |
+| Testing the Project status update from the Projects screen | Projects can't start workflows | Run it from the Actions tab (tick dry run to preview) |
 
 ## Adapting it to another repo
 
