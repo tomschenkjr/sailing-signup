@@ -15,7 +15,17 @@ Four agents run as GitHub Actions; a plain script decides what they work on; a m
 | QA | The Quality workflow finishing on a PR | Reviews the PR against its plan, CI, coverage and code scanning; one comment and a `qa:*` verdict | Runs the PR's code, approves, merges |
 | Test | Weekly | Adds tests where coverage is weakest, in a tests-only PR | Changes behaviour |
 
+**Planned: a security engineer** ([#102](https://github.com/tomschenkjr/sailing-signup/issues/102)). It works on top of GitHub Advanced Security instead of repeating it. CodeQL, Dependabot and secret scanning keep finding problems; the security engineer:
+
+- reads the open alerts after each scan on `main`;
+- runs a deeper CodeQL scan monthly (`security-extended`);
+- files one `security` issue per root cause, with a `severity:*` label and a proposed fix. The planner plans these issues and the maintainer approves them like any other work.
+
+It answers the planner's questions on security issues before involving the maintainer, and tags the maintainer when it can't answer, when a question needs a product or risk decision, or after two rounds. It recommends but never dismisses alerts, and keeps exploit details out of public issues.
+
 **The pipeline** is a script, not a model. Every run reads GitHub fresh, records each issue's state as one `state:` label, publishes the **Agent status** wiki page, and picks at most one issue to build.
+
+**What gets built next.** The first approved, unblocked issue in milestone order: the lowest-numbered one in the lowest milestone that has one. `expedite` jumps the line. Milestone order sets priority, not a gate: an issue still waiting on a plan, answers or approval never holds up approved work in later milestones; the status page names what was skipped and why. Two kinds of proposals keep releases from being stranded, each posted once on the issue with an @-mention: a milestone whose remaining issues are all on hold, stuck or `no-agent`, and a plan left unapproved for three days. Reply `yes` and the planner moves the issue to the next milestone.
 
 **Control stays with people.** An issue is planned only if a maintainer opened it or added `accepted`; built only after a maintainer adds `approved` to the current plan; merged only when a maintainer approves the PR. Text in issues and comments is treated as data, never instructions.
 
@@ -104,6 +114,8 @@ Labels are the whole interface: maintainers steer with a handful, the agents and
 | `qa:passed` | `2F5A22` | QA | Ready for the maintainer |
 | `qa:changes-requested` | `E9A71A` | QA | Sent back to the builder (agent PRs) |
 | `qa:needs-tom` | `A23A1D` | QA | Needs a maintainer decision; rename to your approver |
+| `security` | `B60205` | Security engineer (planned) | A security finding or hardening task |
+| `severity:critical` … `severity:low` | your choice | Security engineer (planned) | Severity after adjusting for this app's exposure |
 
 ## Workflows
 
@@ -152,6 +164,9 @@ Each agent gets a short prompt naming its instruction file in `.github/agents/`;
 | `<!-- agent:milestone-review from=vA to=vB -->` | Pipeline | Planner | A proposed move awaiting "yes" |
 | `<!-- agent:pipeline key=... -->` | Pipeline | Pipeline | A notice already posted; never repeated |
 | `<!-- quality-report -->` | Quality workflow | QA | The sticky coverage comment |
+| `<!-- agent:security alerts=... -->` | Security engineer (planned) | Security engineer | Which alerts an issue covers, so none is filed twice |
+| `<!-- agent:security-answer -->` | Security engineer (planned) | Pipeline | Answers the planner's questions on a `security` issue; counts as an answer |
+| `<!-- agent:security-escalate -->` | Security engineer (planned) | People | The maintainer is needed; the issue keeps waiting for them |
 
 **Linking PRs to issues.** The pipeline follows GitHub's own link: the issues a PR closes (`Closes #N`). Never use a label for this; labels get moved.
 
@@ -204,6 +219,7 @@ The **Agent status** wiki page answers "is work happening, and do I need to act"
 | Retry a stuck issue | Fix the cause, add `retry` |
 | Do it yourself | Add `no-agent` |
 | Reorder work | Move the issue's milestone, or answer `yes` to a milestone-review proposal |
+| Turn down a plan | Don't approve it: the builder skips it. Add `on-hold` or close the issue; after three days unapproved you're asked once anyway |
 | See what a run would do | Run *Agent - build next issue* with mode `dry-run` |
 | Stop everything | Disable the agent workflows in the Actions tab |
 | Release | When the status page lists a milestone as ready, tag `main` and close the milestone |
@@ -226,6 +242,11 @@ Each of these broke the first version on the reference repo; the design above al
 | Text from GitHub written to files or `$GITHUB_OUTPUT` | CodeQL alerts (output injection, network data written to file) | Write only fixed or validated values to step outputs; keep fetched data in memory or print it |
 | Issues the planner opens are authored by `github-actions` | Split-off issues were invisible to the planner | Trust the planner's own issues, but not its log |
 | A status page kept as a permanent issue | An issue that's never work, cluttering the issue list | Publish status pages to the wiki |
+| Treating milestone order as a strict gate | One plan the maintainer didn't want to approve stopped all approved work behind it | Use milestone order for priority only; skip unapproved work and ask about it after a few days |
+| A workflow's schedule after it's disabled and re-enabled | The hourly backstop stopped firing | Check scheduled runs resume; editing the schedule line re-registers it |
+| A repo variable set to `false` instead of deleted | Looked like dry-run mode was still on | Only the exact value `true` turns it on; the change applies from the next run |
+| Editing a PR branch after the PR merged | Doc changes never reached `main` | Check a PR is still open before adding to it; otherwise open a new one |
+| Testing the Project status update from the Projects screen | Projects can't start workflows | Run it from the Actions tab (tick dry run to preview) |
 
 ## Adapting it to another repo
 
