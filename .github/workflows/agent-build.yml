@@ -10,7 +10,7 @@ name: Agent - build next issue
 
 on:
   schedule:
-    - cron: "23 * * * *"          # hourly backstop
+    - cron: "37 * * * *"          # hourly backstop
   workflow_dispatch:
     inputs:
       mode:

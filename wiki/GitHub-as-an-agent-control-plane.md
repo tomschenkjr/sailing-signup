@@ -11,7 +11,7 @@ Four agents run as GitHub Actions; a plain script decides what they work on; a m
 | Agent | Triggered by | Does | Never |
 |---|---|---|---|
 | Planner | Maintainer's issues, edits and comments; daily sweep | Labels the issue, writes one plan comment, asks questions, places it in a `vX.Y.Z` milestone | Changes code or opens PRs |
-| Builder | The pipeline picks an issue | Builds it on a branch and opens a PR that starts `Closes #N`; fixes QA findings | Merges, pushes to `main`, approves |
+| Builder | The pipeline picks an issue (the first approved one in milestone order; unapproved plans never block it) | Builds it on a branch and opens a PR that starts `Closes #N`; fixes QA findings | Merges, pushes to `main`, approves |
 | QA | The Quality workflow finishing on a PR | Reviews the PR against its plan, CI, coverage and code scanning; one comment and a `qa:*` verdict | Runs the PR's code, approves, merges |
 | Test | Weekly | Adds tests where coverage is weakest, in a tests-only PR | Changes behaviour |
 

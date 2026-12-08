@@ -171,6 +171,15 @@ export function decide(snap, { runUrl = '', pick = true } = {}) {
     }
   }
 
+  // A plan left unapproved for 3 days: ask once whether to approve, hold, close or move it.
+  for (const [i, m] of versioned.entries()) {
+    const next = versioned.at(i + 1);
+    for (const d of derived.filter((x) => x.issue.milestone?.number === m.number && x.state === 'needs-approval' && !x.held && x.planAt)) {
+      if (Date.parse(snap.now) - Date.parse(d.planAt) < 3 * 864e5) continue;
+      comment(d, `unapproved-${d.planAt}`, `<!-- agent:milestone-review from=${vtag(m.title)} to=${next ? vtag(next.title) : 'new'} -->\n${mention(snap)} This plan has waited three days for approval, so the builder is working on later milestones and **${m.title}** can't be released yet. Add \`approved\` to build it, \`on-hold\` to park it, or close the issue if it's not wanted. Or reply \`yes\` and the planner will move it to **${next?.title ?? 'a new later milestone'}**.`);
+    }
+  }
+
   // What to build.
   const inPipeline = derived.filter((d) => d.state);
   const depsOpen = (d) => d.dependsOn.filter((n) => openNumbers.has(n));
@@ -197,11 +206,17 @@ export function decide(snap, { runUrl = '', pick = true } = {}) {
     const d = expedites.find(ready);
     decision = build(d, `Building expedited #${d.number} ahead of milestone order.`);
   } else {
+    // Milestone order sets priority, not a gate: work still waiting on a plan, answers or approval
+    // doesn't hold up approved work in later milestones (milestone review proposes moving it).
+    const waiting = [];
     for (const m of versioned) {
       const active = inPipeline.filter((d) => d.issue.milestone?.number === m.number && !d.held && !['in-review', 'stuck'].includes(d.state));
       if (!active.length) continue; // settled: everything left is in review, held or stuck
       const pick = active.filter(ready).sort((a, b) => a.number - b.number)[0];
-      if (pick) { decision = build(pick, `Building #${pick.number} from ${m.title}.`); break; }
+      if (pick) {
+        decision = build(pick, `Building #${pick.number} from ${m.title}.${waiting.length ? ` Skipped: ${waiting.join('; ')}.` : ''}`);
+        break;
+      }
       const waits = [];
       const list = (s) => active.filter((d) => d.state === s).map(ref).join(', ');
       if (list('needs-plan')) waits.push(`a plan for ${list('needs-plan')}`);
@@ -209,9 +224,9 @@ export function decide(snap, { runUrl = '', pick = true } = {}) {
       if (list('needs-approval')) waits.push(`your approval on ${list('needs-approval')}`);
       const blocked = active.filter((d) => d.state === 'queued' && depsOpen(d).length);
       if (blocked.length) waits.push(blocked.map((d) => `${ref(d)} to wait for ${depsOpen(d).map((n) => `#${n}`).join(', ')}`).join('; '));
-      decision = { action: 'wait', milestone: m.title, reason: `${m.title} is waiting on ${waits.join('; ') || 'nothing it can build'}.` };
-      break;
+      waiting.push(`${m.title} is waiting on ${waits.join('; ') || 'nothing it can build'}`);
     }
+    if (!decision && waiting.length) decision = { action: 'wait', milestone: '', reason: `Nothing is ready to build. ${waiting.join('; ')}.` };
     decision ??= { action: 'idle', reason: 'Nothing to build.' };
   }
   const waitingExpedite = expedites.filter((d) => d.state === 'needs-approval');

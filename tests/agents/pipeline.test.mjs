@@ -266,3 +266,21 @@ test('a current approval is left alone', () => {
   const r = decide(snap({ issues: [planned(2)] }));
   assert.ok(!removed(r, 2).includes('approved'));
 });
+
+test('S21: an unapproved plan doesn\'t hold up approved work in a later milestone', () => {
+  const r = decide(snap({ issues: [planned(29, { milestone: M2, approved: false }), planned(70, { milestone: M3 })] }));
+  assert.equal(r.decision.issue, 70);
+  assert.match(r.decision.reason, /Building #70 from v0\.10\.0 - playlists\. Skipped: v0\.9\.0 - hosted MCP is waiting on your approval on #29\./);
+});
+
+test('S22: after three days unapproved, one proposal to approve, hold, close or move it', () => {
+  const fresh = decide(snap({ issues: [planned(29, { milestone: M2, approved: false })], now: T(48) }));
+  assert.deepEqual(comments(fresh, 29), []);
+  const old = planned(29, { milestone: M2, approved: false });
+  const r = decide(snap({ issues: [old], now: T(80) }));
+  const [body] = comments(r, 29);
+  assert.match(body, /agent:milestone-review from=v0\.9\.0 to=v0\.10\.0/);
+  assert.match(body, /@tomschenkjr This plan has waited three days for approval/);
+  const asked = { ...old, comments: [...old.comments, bot(body, 81)] };
+  assert.deepEqual(comments(decide(snap({ issues: [asked], now: T(90) })), 29), []);
+});
