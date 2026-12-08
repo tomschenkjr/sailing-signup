@@ -15,6 +15,14 @@ Four agents run as GitHub Actions; a plain script decides what they work on; a m
 | QA | The Quality workflow finishing on a PR | Reviews the PR against its plan, CI, coverage and code scanning; one comment and a `qa:*` verdict | Runs the PR's code, approves, merges |
 | Test | Weekly | Adds tests where coverage is weakest, in a tests-only PR | Changes behaviour |
 
+**Planned: a security engineer** ([#102](https://github.com/tomschenkjr/sailing-signup/issues/102)). It works on top of GitHub Advanced Security instead of repeating it. CodeQL, Dependabot and secret scanning keep finding problems; the security engineer:
+
+- reads the open alerts after each scan on `main`;
+- runs a deeper CodeQL scan monthly (`security-extended`);
+- files one `security` issue per root cause, with a `severity:*` label and a proposed fix. The planner plans these issues and the maintainer approves them like any other work.
+
+It answers the planner's questions on security issues before involving the maintainer, and tags the maintainer when it can't answer, when a question needs a product or risk decision, or after two rounds. It recommends but never dismisses alerts, and keeps exploit details out of public issues.
+
 **The pipeline** is a script, not a model. Every run reads GitHub fresh, records each issue's state as one `state:` label, publishes the **Agent status** wiki page, and picks at most one issue to build.
 
 **What gets built next.** The first approved, unblocked issue in milestone order: the lowest-numbered one in the lowest milestone that has one. `expedite` jumps the line. Milestone order sets priority, not a gate: an issue still waiting on a plan, answers or approval never holds up approved work in later milestones; the status page names what was skipped and why. Two kinds of proposals keep releases from being stranded, each posted once on the issue with an @-mention: a milestone whose remaining issues are all on hold, stuck or `no-agent`, and a plan left unapproved for three days. Reply `yes` and the planner moves the issue to the next milestone.
@@ -106,6 +114,8 @@ Labels are the whole interface: maintainers steer with a handful, the agents and
 | `qa:passed` | `2F5A22` | QA | Ready for the maintainer |
 | `qa:changes-requested` | `E9A71A` | QA | Sent back to the builder (agent PRs) |
 | `qa:needs-tom` | `A23A1D` | QA | Needs a maintainer decision; rename to your approver |
+| `security` | `B60205` | Security engineer (planned) | A security finding or hardening task |
+| `severity:critical` … `severity:low` | your choice | Security engineer (planned) | Severity after adjusting for this app's exposure |
 
 ## Workflows
 
@@ -154,6 +164,9 @@ Each agent gets a short prompt naming its instruction file in `.github/agents/`;
 | `<!-- agent:milestone-review from=vA to=vB -->` | Pipeline | Planner | A proposed move awaiting "yes" |
 | `<!-- agent:pipeline key=... -->` | Pipeline | Pipeline | A notice already posted; never repeated |
 | `<!-- quality-report -->` | Quality workflow | QA | The sticky coverage comment |
+| `<!-- agent:security alerts=... -->` | Security engineer (planned) | Security engineer | Which alerts an issue covers, so none is filed twice |
+| `<!-- agent:security-answer -->` | Security engineer (planned) | Pipeline | Answers the planner's questions on a `security` issue; counts as an answer |
+| `<!-- agent:security-escalate -->` | Security engineer (planned) | People | The maintainer is needed; the issue keeps waiting for them |
 
 **Linking PRs to issues.** The pipeline follows GitHub's own link: the issues a PR closes (`Closes #N`). Never use a label for this; labels get moved.
 
