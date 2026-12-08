@@ -51,7 +51,7 @@ The Connect button only shows for a service whose keys are set.
 
 ## Emails and FAQ
 
-- Members choose which emails they get on their Profile: new sails, their seat (waitlist, invites, cancellations, time changes), boat chat, and announcements.
+- Members choose which emails they get on their Profile: new sails, their seat (waitlist, invites, cancellations, time changes), boat chat, and announcements. The new-sail email goes to each person when their signup window opens (or at once if a captain opens the sail to all), and only once; it says when signup opened for them, never why.
 - **Reminders:** about 24 hours before a sail, everyone confirmed on the boat and its captains get one email with a link straight to the sail. Waitlisted people get none. It is a "My seat" email, so that alert setting turns it off. The job runs hourly, so timing can be off by up to an hour. Replying to the email reaches the sail's captains (it is not automated); passengers drop out in the app.
 - Captains can select **Edit FAQ** to replace the seeded placeholders, add questions, and attach photos. Approved members can read the answers and photos. The site resizes JPG, PNG, and WebP files before uploading them. Describe each photo in its alt text.
 - On a sail’s **Getting there** card, the meeting spot comes from the sail form or the FAQ. Enter the optional coordinates to show the exact pin in a map preview. Burnham Harbor uses a local map styled in the app’s canvas, sand, and harbor colors. Other pinned locations use the OpenStreetMap preview. The preview opens Google Maps. Sails using the default Burnham Harbor directions show a harbor reference pin. [Chicago Harbors’ coordinates](https://www.chicagoharbors.info/harbors/burnham/)

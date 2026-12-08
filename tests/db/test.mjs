@@ -786,6 +786,53 @@ assertEq([await opensIn('w2', td), await opensIn('w4', td)], [7, 10], '#73 capta
 await as('s1'); await q(`select set_default_tier_windows(14, 21)`);
 await as('w3'); await expectErr(`select set_default_tier_windows(1, 2)`, [], '#73 passengers cannot change the defaults');
 
+// #74 staged new-sail emails: each tier gets the email once, when its window opens.
+{
+  await as('s1');
+  const em = (await q(`select create_sail('Staged sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+    null, null, null, 1, $1::uuid[], true, null, 2) as id`, [[ids.s1]])).rows[0].id;
+  const got = async (sail) => Object.fromEntries((await q(`select p.full_name n, count(*)::int c from notifications n join profiles p on p.id = n.user_id
+    where n.sail_id = $1 and n.kind = 'new_sail' and p.full_name in ('w1','w2','w3','w4') group by 1`, [sail])).rows.map((r) => [r.n, r.c]));
+  assertEq(await got(em), { w1: 1 }, '#74 tier 1 gets the email at once; tiers 2 and 3 wait');
+  assertEq((await q(`select count(*)::int c from notifications where sail_id=$1 and user_id=$2`, [em, ids.s1])).rows[0].c, 0, '#74 the poster is not emailed');
+  await q(`select queue_new_sail_emails()`);
+  assertEq(await got(em), { w1: 1 }, '#74 the job sends nothing before a window opens');
+  await q(`update sail_windows set tier2_at = now() where sail_id=$1`, [em]);
+  await q(`update profiles set notify_new_sails = false where id = $1`, [ids.w4]);
+  await q(`select queue_new_sail_emails()`);
+  await q(`select queue_new_sail_emails()`);
+  assertEq(await got(em), { w1: 1, w2: 1 }, '#74 tier 2 gets the email once when its window opens');
+  const body2 = (await q(`select body from notifications where sail_id=$1 and user_id=$2`, [em, ids.w2])).rows[0].body;
+  assertEq([/Signup opened for you on/.test(body2), /tier/i.test(body2)], [true, false], '#74 the email says when signup opened, never the tier');
+  await q(`update sail_windows set tier3_at = now() where sail_id=$1`, [em]);
+  await q(`select queue_new_sail_emails()`);
+  await q(`select queue_new_sail_emails()`);
+  assertEq(await got(em), { w1: 1, w2: 1, w3: 1 }, '#74 tier 3 gets it once; a "New sails" opt-out gets none');
+  assertEq((await q(`select email_done from sail_windows where sail_id=$1`, [em])).rows[0].email_done, true, '#74 the job stops once all windows are open');
+  await q(`update profiles set notify_new_sails = true where id = $1`, [ids.w4]);
+
+  // Opening to all early sends to the remaining tiers then, once.
+  await as('s1');
+  const eo = (await q(`select create_sail('Early open sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+    null, null, null, 1, $1::uuid[], true, null, 2) as id`, [[ids.s1]])).rows[0].id;
+  assertEq(await got(eo), { w1: 1 }, '#74 a new sail starts with tier 1 only');
+  await q(`select open_sail_to_all($1)`, [eo]);
+  await q(`select open_sail_to_all($1)`, [eo]);
+  await q(`select queue_new_sail_emails()`);
+  assertEq(await got(eo), { w1: 1, w2: 1, w3: 1, w4: 1 }, '#74 opening to all emails the remaining tiers once');
+
+  // A sail posted without the email never sends one, even as windows open.
+  await as('s1');
+  const eq = (await q(`select create_sail('Quiet staged sail', now() + interval '60 days', now() + interval '60 days 3 hours',
+    null, null, null, 1, $1::uuid[], false, null, 2) as id`, [[ids.s1]])).rows[0].id;
+  await q(`select open_sail_to_all($1)`, [eq]);
+  await q(`select queue_new_sail_emails()`);
+  assertEq(await got(eq), {}, '#74 no email when the captain posted without notifying');
+  await as('w3'); await db.exec(`set role authenticated`);
+  await expectErr(`select queue_new_sail_emails()`, [], '#74 passengers cannot run the email job');
+  await db.exec(`reset role`);
+}
+
 // #63 profile setup
 {
   await mk('q1');
