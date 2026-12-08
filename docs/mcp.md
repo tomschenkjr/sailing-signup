@@ -1,6 +1,20 @@
 # MCP server (manage from Claude)
 
-The MCP server runs on your computer and acts as one captain using the service-role key, so keep it local and never commit the key.
+The captain MCP server lets Claude manage sails for you. Use it hosted (from claude.ai on the web, phone or tablet) or locally (Claude Desktop or Claude Code on one computer).
+
+## Hosted: connect from claude.ai
+
+1. In claude.ai, go to **Settings → Connectors → Add custom connector**.
+2. Name it "Sailing Signup" and enter the URL `https://sailing-mcp.tomschenkjr.net/mcp`.
+3. Connect, then sign in with your captain email and the code we email you, and tap **Approve**.
+
+The same connector works on the phone and tablet apps once it is added. Everything you do is recorded as you, the signed-in captain. Accounts that aren't approved captains are refused, and requests without sign-in get a 401. Each captain is limited to 60 requests a minute. The server logs only the tool name, your account id and the outcome, never tool arguments, emails or phone numbers.
+
+Operators: see [deployment.md](deployment.md#hosted-captain-mcp-server-69) for the AWS, DNS and Supabase setup.
+
+## Local: Claude Desktop or Claude Code
+
+The local server runs on your computer and acts as one captain using the service-role key, so keep it local and never commit the key. This is the default (stdio) mode.
 
 Name the captain with `CAPTAIN_USER_ID` (their account id) or `CAPTAIN_EMAIL`. The id keeps working if the captain changes their email address; with `CAPTAIN_EMAIL`, update it after a change. A captain's id is the `id` that `list_accounts` returns, or **Captains → All users** in the app shows it.
 
@@ -28,7 +42,7 @@ Add to Claude Desktop's `claude_desktop_config.json` (or `claude mcp add` in Cla
 
 ## Tools
 
-Every tool acts as the captain set in `CAPTAIN_EMAIL` (or `CAPTAIN_USER_ID`). You can name people by their current email or their name, e.g. "give the held seat on Saturday's sail to Priya".
+Every tool acts as the signed-in captain (hosted) or the captain set in `CAPTAIN_USER_ID` / `CAPTAIN_EMAIL` (local). You can name people by their current email or their name, e.g. "give the held seat on Saturday's sail to Priya".
 
 ### Looking things up
 
@@ -87,4 +101,4 @@ Use the app for these:
 - the default guest limit for new sails;
 - each sail's meeting spot.
 
-When you add or change a tool in `mcp/src/index.ts`, update this table in the same PR.
+When you add or change a tool in `mcp/src/tools.ts`, update this table in the same PR.

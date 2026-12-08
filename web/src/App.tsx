@@ -17,12 +17,13 @@ import Captains from './pages/Captains';
 import UserManagement from './pages/UserManagement';
 import Faq from './pages/Faq';
 import Setup from './pages/Setup';
+import OAuthConsent from './pages/OAuthConsent';
 
 export default function App() {
   const { session, profile, loading, isCaptain } = useSession();
   const route = useRoute();
   const query = useHashQuery();
-  const startSetup = !loading && shouldStartSetup(profile, route, skippedThisSession());
+  const startSetup = !loading && route[0] !== 'oauth' && shouldStartSetup(profile, route, skippedThisSession());
   useEffect(() => { if (startSetup) navigate('/setup'); }, [startSetup]);
 
   if (FoundationGallery && route[0] === '_ui') {
@@ -37,6 +38,7 @@ export default function App() {
   if (!session) return <Login />;
   if (!profile || profile.status !== 'approved') return <Pending />;
 
+  if (route[0] === 'oauth' && route[1] === 'consent') return <OAuthConsent />;
   if (route[0] === 'setup') return <Setup />;
   if (startSetup) return <main className="center"><p className="muted">Loading…</p></main>;
 
