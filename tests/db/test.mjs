@@ -894,4 +894,60 @@ await as('w3'); await expectErr(`select set_default_tier_windows(1, 2)`, [], '#7
     ['food', 'comfort', 'food'], '#63 existing options categorised, Vegan seeded');
 }
 
+// Identity helpers, update_guest and delete_bring_item
+{
+  const bool = async (fn) => (await q(`select ${fn}() as v`)).rows[0].v;
+  await as('s1');
+  assertEq([await bool('is_captain'), await bool('is_approved')], [true, true], 'is_captain/is_approved: approved captain');
+  await as('p1');
+  assertEq([await bool('is_captain'), await bool('is_approved')], [false, true], 'is_captain/is_approved: approved passenger is not a captain');
+  await as('p12');
+  assertEq([await bool('is_captain'), await bool('is_approved')], [false, false], 'is_captain/is_approved: pending member is neither');
+  await as(null);
+  assertEq([await bool('is_captain'), await bool('is_approved')], [false, false], 'is_captain/is_approved: signed-out caller is neither');
+
+  await as('s1');
+  const hs = (await q(`select create_sail('Helper sail', now() + interval '9 days', now() + interval '9 days 2 hours', null, null, null, 1, null, false, null, 3) as id`)).rows[0].id;
+  await as('p1'); await q(`select join_sail($1)`, [hs]);
+  await as('p2'); await q(`select join_sail($1)`, [hs]);
+
+  // update_guest
+  await as('p1');
+  const gid = (await q(`select add_guest($1, 'Gus', 'Vegan') as id`, [hs])).rows[0].id;
+  const guest = async () => (await q(`select s.guest_name, d.notes from signups s left join guest_details d on d.signup_id = s.id where s.id=$1`, [gid])).rows[0];
+  await q(`select update_guest($1, '  Gus G  ', ' Nuts ')`, [gid]);
+  assertEq(await guest(), { guest_name: 'Gus G', notes: 'Nuts' }, 'update_guest: host edits name and notes (trimmed)');
+  await expectErr(`select update_guest($1, '  ', 'x')`, [gid], 'update_guest: name required');
+  await expectErr(`select update_guest(gen_random_uuid(), 'x', null)`, [], 'update_guest: unknown guest');
+  await q(`select update_guest($1, 'Gus G', '')`, [gid]);
+  assertEq((await guest()).notes, null, 'update_guest: blank notes clear them');
+  await as('p2');
+  await expectErr(`select update_guest($1, 'Hacked', null)`, [gid], 'update_guest: another passenger cannot edit');
+  await as('p12');
+  await expectErr(`select update_guest($1, 'Hacked', null)`, [gid], 'update_guest: pending member cannot edit');
+  await as('s1');
+  await q(`select update_guest($1, 'Gus Captain', 'Gluten free')`, [gid]);
+  assertEq(await guest(), { guest_name: 'Gus Captain', notes: 'Gluten free' }, 'update_guest: captain can edit any guest');
+
+  // delete_bring_item
+  await as('p1');
+  const own = (await q(`select add_bring_item($1,'Chips',false) as id`, [hs])).rows[0].id;
+  await as('p2');
+  const theirs = (await q(`select add_bring_item($1,'Salsa',false) as id`, [hs])).rows[0].id;
+  const labels = async () => (await q(`select label from bring_items where sail_id=$1 order by label`, [hs])).rows.map((r) => r.label);
+  await q(`select delete_bring_item($1)`, [own]); // p2 deleting p1's item is silently a no-op
+  assertEq(await labels(), ['Chips', 'Salsa'], 'delete_bring_item: other passenger cannot delete');
+  await as('p1');
+  await q(`select delete_bring_item($1)`, [own]);
+  assertEq(await labels(), ['Salsa'], 'delete_bring_item: creator deletes own item');
+  await as('p12');
+  await q(`select delete_bring_item($1)`, [theirs]);
+  assertEq(await labels(), ['Salsa'], 'delete_bring_item: pending member cannot delete');
+  await as('s1');
+  await q(`select delete_bring_item($1)`, [theirs]);
+  assertEq(await labels(), [], 'delete_bring_item: captain deletes any item');
+  await q(`select delete_bring_item(gen_random_uuid())`);
+  console.log('ok delete_bring_item: unknown id is a no-op');
+}
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');
