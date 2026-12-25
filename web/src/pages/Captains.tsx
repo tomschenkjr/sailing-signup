@@ -20,7 +20,7 @@ export default function Captains() {
       supabase.from('profiles').select('*').order('created_at'),
       supabase.from('event_types').select('id, name, description, details, image_path, image_alt_text').order('name'),
       supabase.from('preference_options').select('id, label, category').order('label'),
-      supabase.from('settings').select('default_guest_limit, default_lock_hours').maybeSingle(),
+      supabase.from('settings').select('default_guest_limit, default_lock_hours, default_tier2_days, default_tier3_days').maybeSingle(),
       supabase.from('member_tiers').select('user_id, tier'),   // #64: captains only
     ]);
     if (people.error) throw people.error;
@@ -30,15 +30,19 @@ export default function Captains() {
       prefs: (prefs.data ?? []) as PreferenceOption[],
       guestLimit: (settings.data?.default_guest_limit as number | undefined) ?? 2,
       lockHours: (settings.data?.default_lock_hours as number | undefined) ?? 3,
+      tier2Days: (settings.data?.default_tier2_days as number | undefined) ?? 14,
+      tier3Days: (settings.data?.default_tier3_days as number | undefined) ?? 21,
       tiers: new Map(((tiers.data ?? []) as MemberTier[]).map((t) => [t.user_id, t.tier])),
     };
   }, []);
 
   const [guestLimit, setGuestLimit] = useState(2);
   const [lockHours, setLockHours] = useState(3);
+  const [tier2Days, setTier2Days] = useState(14);
+  const [tier3Days, setTier3Days] = useState(21);
   // #64: the tier each waiting person will get when approved (3 unless a captain picks another).
   const [approveTier, setApproveTier] = useState<Record<string, Tier>>({});
-  useEffect(() => { if (data) { setGuestLimit(data.guestLimit); setLockHours(data.lockHours); } }, [data]);
+  useEffect(() => { if (data) { setGuestLimit(data.guestLimit); setLockHours(data.lockHours); setTier2Days(data.tier2Days); setTier3Days(data.tier3Days); } }, [data]);
 
   const people = data?.people ?? [];
   const pending = people.filter((p) => p.status === 'pending');
@@ -147,6 +151,18 @@ export default function Captains() {
             )}
           </FormField>
           <Button type="submit" variant="secondary" disabled={busy || lockHours === data?.lockHours}>Save default</Button>
+        </form>
+        <form className="captain-actions" onSubmit={(e) => { e.preventDefault(); act(() => rpc('set_default_tier_windows', { p_tier2_days: tier2Days, p_tier3_days: tier3Days })); }}>
+          <FormField label="Tier 2 can sign up (days after posting)" hint="Tier 1 can sign up as soon as a sail is posted. A sail starting before tier 3 opens is open to everyone at once. You can change this on each new sail.">
+            {(control) => <input {...control} type="number" inputMode="numeric" min={0} max={365} value={tier2Days}
+              onChange={(e) => setTier2Days(Number(e.target.value))} />}
+          </FormField>
+          <FormField label="Tier 3 can sign up (days after posting)" hint="On or after the tier 2 day.">
+            {(control) => <input {...control} type="number" inputMode="numeric" min={tier2Days} max={365} value={tier3Days}
+              onChange={(e) => setTier3Days(Number(e.target.value))} />}
+          </FormField>
+          <Button type="submit" variant="secondary"
+            disabled={busy || (tier2Days === data?.tier2Days && tier3Days === data?.tier3Days) || tier3Days < tier2Days}>Save default</Button>
         </form>
       </Section>
 

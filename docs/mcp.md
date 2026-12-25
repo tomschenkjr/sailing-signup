@@ -34,7 +34,7 @@ Every tool acts as the captain set in `CAPTAIN_EMAIL` (or `CAPTAIN_USER_ID`). Yo
 
 | Tool | What it does |
 |---|---|
-| `list_sails` | Upcoming sails (by default) with seat counts and the weather label. |
+| `list_sails` | Upcoming sails (by default) with seat counts, the weather label and `tier_windows` (when tier 2 and tier 3 can sign up; null means open to all). |
 | `get_sail` | Everything about one sail: captains, passengers with their preferences, guests, held seats, waitlist, bring list, messages and weather, plus `signups_close_at`, `lock_hours_before` and `tier_windows` (when tier 2 and tier 3 can sign up; absent means open to all). |
 | `get_sail_music` | Favourite music of everyone aboard a sail (members with a seat and the captains aboard; guests have no profile), for building its playlist. |
 | `list_accounts` | Member accounts, or only those waiting for approval. |

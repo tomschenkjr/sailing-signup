@@ -894,4 +894,23 @@ await as('w3'); await expectErr(`select set_default_tier_windows(1, 2)`, [], '#7
     ['food', 'comfort', 'food'], '#63 existing options categorised, Vegan seeded');
 }
 
+// #75 the web form passes per-sail tier windows through the meeting-spot RPC.
+{
+  await as('s1');
+  await db.exec('set role authenticated');
+  const id = (await q(`select create_sail_with_meeting_spot('Windowed', now() + interval '60 days', now() + interval '60 days 3 hours',
+    null, null, null, 1, null, false, null, 2, 'Dock', null, null, 7, 10) as id`)).rows[0].id;
+  const w = (await q(`select round(extract(epoch from tier2_at - now()) / 86400)::int d2, round(extract(epoch from tier3_at - now()) / 86400)::int d3
+    from sail_windows where sail_id = $1`, [id])).rows[0];
+  assertEq([w.d2, w.d3], [7, 10], '#75 web form sets per-sail windows');
+  await expectErr(`select create_sail_with_meeting_spot('Bad', now() + interval '60 days', now() + interval '61 days',
+    null, null, null, 1, null, false, null, 2, null, null, null, 9, 3)`, [], '#75 tier 3 cannot open before tier 2 from the web form');
+  await db.exec('reset role');
+  await as('p1');
+  await db.exec('set role authenticated');
+  await expectErr(`select create_sail_with_meeting_spot('P', now(), now() + interval '1 hour',
+    null, null, null, 1, null, false, null, 2, null, null, null, 1, 2)`, [], '#75 passengers cannot use the windowed form');
+  await db.exec('reset role');
+}
+
 console.log(process.exitCode ? 'SOME TESTS FAILED' : 'ALL PASSED');

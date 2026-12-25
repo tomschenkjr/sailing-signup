@@ -141,19 +141,24 @@ const sailId = z.string().uuid().describe('Sail id (from list_sails)');
 const person = z.string().describe('Email or name of the person (or a guest’s name, for seat moves)');
 
 server.registerTool('list_sails', {
-  description: 'List sails with seat counts and weather verdicts. Defaults to upcoming sails.',
+  description: 'List sails with seat counts, weather verdicts and when tier 2 and tier 3 can sign up (tier_windows; null means open to all). Defaults to upcoming sails.',
   inputSchema: { include_past: z.boolean().optional(), include_cancelled: z.boolean().optional() },
 }, wrap(async ({ include_past, include_cancelled }) => {
   let q = admin.from('sail_summary').select('*').order('starts_at');
   if (!include_past) q = q.gte('ends_at', new Date().toISOString());
   if (!include_cancelled) q = q.eq('status', 'scheduled');
-  const [{ data, error }, fc] = await Promise.all([q, admin.from('forecasts').select('sail_id, verdict')]);
+  const [{ data, error }, fc, win] = await Promise.all([
+    q, admin.from('forecasts').select('sail_id, verdict'), admin.from('sail_windows').select('sail_id, tier2_at, tier3_at'),
+  ]);
   if (error) throw error;
   const verdicts = new Map((fc.data ?? []).map((f) => [f.sail_id, f.verdict]));
+  const windows = new Map((win.data ?? []).map((w) => [w.sail_id, w]));
   return (data ?? []).map((s) => ({
     id: s.id, title: s.title, when: when(s.starts_at), location: s.location, event: s.event_tag, status: s.status,
     open_seats: Math.max(0, s.passenger_capacity - s.confirmed_count), passengers: `${s.confirmed_count}/${s.passenger_capacity}`,
     held: s.held_seats, waitlist: s.waitlist_count, weather: verdicts.get(s.id) ?? null,
+    // Added (#75): when tier 2 and tier 3 can sign up; null means open to all.
+    tier_windows: (() => { const w = windows.get(s.id); return w ? { tier2_opens_at: w.tier2_at, tier3_opens_at: w.tier3_at } : null; })(),
   }));
 }));
 
